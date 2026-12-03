@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Link — BriefDrop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
+    </style>
+</head>
+<body class="bg-[#030712] text-gray-100 min-h-screen">
+
+    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <a href="/app/dashboard" class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</a>
+            <a href="/app/projects" class="text-sm text-gray-400 hover:text-white">Back</a>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-12 text-center">
+        <div class="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-6">
+            <svg class="w-8 h-8 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+
+        <h1 class="text-2xl font-bold mb-2">Project Created!</h1>
+        <p class="text-gray-400 mb-8">Share this link with your client. No password needed.</p>
+
+        <div th:with="link=${'http://localhost:8080/portal/' + project.magicToken}">
+            <div class="glass rounded-2xl p-4 mb-4 flex items-center gap-3">
+                <input type="text" th:value="${link}" readonly
+                       class="flex-1 bg-transparent text-sm text-white outline-none"
+                       id="magic-link">
+                <button onclick="copyLink()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer shrink-0">
+                    Copy
+                </button>
+            </div>
+            <p class="text-xs text-gray-600" id="copy-feedback">&nbsp;</p>
+        </div>
+
+        <div class="mt-8 glass rounded-2xl p-5 text-left">
+            <h3 class="font-semibold text-sm mb-3" th:text="'Template: ' + ${project.template.name}">Template</h3>
+            <div class="space-y-2">
+                <div th:each="field : ${project.template.fields}" class="text-sm text-gray-400 flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-gray-600"></span>
+                    <span th:text="${field.label}">Field</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function copyLink() {
+            var input = document.getElementById('magic-link');
+            input.select();
+            document.execCommand('copy');
+            document.getElementById('copy-feedback').textContent = 'Copied to clipboard!';
+        }
+    </script>
+</body>
+</html>

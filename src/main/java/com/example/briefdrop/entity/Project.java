@@ -1,0 +1,65 @@
+package com.example.briefdrop.entity;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "projects")
+public class Project {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_id", nullable = false)
+    private Template template;
+
+    @Column(nullable = false, length = 300)
+    private String name;
+
+    @Column(name = "magic_token", nullable = false, unique = true, length = 64)
+    private String magicToken;
+
+    @Column(nullable = false, length = 20)
+    private String status = "PENDING";
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = Instant.now();
+        this.updatedAt = Instant.now();
+        if (this.magicToken == null) {
+            this.magicToken = java.util.UUID.randomUUID().toString().replace("-", "");
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() { this.updatedAt = Instant.now(); }
+
+    public Project() {}
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
+    public Template getTemplate() { return template; }
+    public void setTemplate(Template template) { this.template = template; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getMagicToken() { return magicToken; }
+    public void setMagicToken(String magicToken) { this.magicToken = magicToken; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
+}

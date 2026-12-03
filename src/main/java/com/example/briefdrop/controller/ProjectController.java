@@ -1,0 +1,128 @@
+package com.example.briefdrop.controller;
+
+import com.example.briefdrop.entity.Plan;
+import com.example.briefdrop.entity.Project;
+import com.example.briefdrop.entity.Template;
+import com.example.briefdrop.entity.UploadedFile;
+import com.example.briefdrop.entity.User;
+import com.example.briefdrop.repository.*;
+import com.example.briefdrop.service.LimitService;
+import com.example.briefdrop.service.ReminderService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+
+@Controller
+@RequestMapping("/app/projects")
+public class ProjectController {
+
+    private final ProjectRepository projectRepository;
+    private final TemplateRepository templateRepository;
+    private final UserRepository userRepository;
+    private final LimitService limitService;
+    private final ReminderService reminderService;
+    private final UploadedFileRepository uploadedFileRepository;
+
+    public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
+                             UserRepository userRepository, LimitService limitService, ReminderService reminderService,
+                             UploadedFileRepository uploadedFileRepository) {
+        this.projectRepository = projectRepository;
+        this.templateRepository = templateRepository;
+        this.userRepository = userRepository;
+        this.limitService = limitService;
+        this.reminderService = reminderService;
+        this.uploadedFileRepository = uploadedFileRepository;
+    }
+
+    @GetMapping
+    public String list(@AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        List<Project> projects = projectRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        model.addAttribute("projects", projects);
+        model.addAttribute("user", user);
+        return "projects";
+    }
+
+    @GetMapping("/new")
+    public String createForm(@AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        List<Template> templates = templateRepository.findByUserIdOrUserIsNull(user.getId());
+        model.addAttribute("templates", templates);
+        model.addAttribute("user", user);
+        return "project-form";
+    }
+
+    @PostMapping("/new")
+    public String create(@AuthenticationPrincipal UserDetails principal,
+                         @RequestParam String name,
+                         @RequestParam Long templateId,
+                         RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+
+        if (!limitService.canCreateProject(user)) {
+            redirect.addFlashAttribute("error", "Project limit reached. Upgrade your plan to create more projects.");
+            return "redirect:/app/projects";
+        }
+
+        Template template = templateRepository.findById(templateId).orElseThrow();
+        Plan plan = limitService.getUserPlan(user);
+
+        Project project = new Project();
+        project.setUser(user);
+        project.setTemplate(template);
+        project.setName(name);
+        projectRepository.save(project);
+
+        if (plan.isHasReminders()) {
+            reminderService.createReminder(project, 48);
+        }
+
+        redirect.addFlashAttribute("success", "Project created! Share the magic link with your client.");
+        return "redirect:/app/projects";
+    }
+
+    @GetMapping("/{id}/link")
+    public String showLink(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findById(id).orElseThrow();
+        model.addAttribute("project", project);
+        model.addAttribute("user", user);
+        return "project-link";
+    }
+
+    @GetMapping("/{id}")
+    public String detail(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findById(id).orElseThrow();
+        List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
+        model.addAttribute("project", project);
+        model.addAttribute("files", files);
+        model.addAttribute("user", user);
+        return "project-detail";
+    }
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findById(id).orElseThrow();
+        model.addAttribute("project", project);
+        model.addAttribute("user", user);
+        return "project-edit";
+    }
+
+    @PostMapping("/{id}/edit")
+    public String update(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal,
+                         @RequestParam String name,
+                         RedirectAttributes redirect) {
+        Project project = projectRepository.findById(id).orElseThrow();
+        project.setName(name);
+        projectRepository.save(project);
+        redirect.addFlashAttribute("success", "Project updated.");
+        return "redirect:/app/projects/" + id;
+    }
+}

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${project.name} + ' — BriefDrop'">Client Portal — BriefDrop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.06); }
+    </style>
+</head>
+<body class="bg-[#030712] text-gray-100 min-h-screen">
+
+    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <span class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</span>
+            <span class="text-xs text-gray-500 hidden sm:inline" th:text="${project.name}">Project</span>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-12">
+        <div th:if="${param.success}" class="bg-green-500/10 border border-green-500/20 rounded-xl p-4 text-green-400 text-center mb-8">
+            Thanks! Your content has been submitted. You can update it anytime using this link.
+        </div>
+
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold" th:text="${project.name}">Project Name</h1>
+            <p class="text-gray-500 mt-1 text-sm">No account needed — just fill in the details below.</p>
+            <div th:if="${agency.company != null or agency.phone != null}" class="mt-3 glass rounded-xl p-3 text-xs text-gray-400">
+                <p class="text-gray-300 font-medium mb-1">Requested by:</p>
+                <p th:if="${agency.company != null}" th:text="${agency.company}">Company</p>
+                <p th:text="${agency.fullName}">Name</p>
+                <p th:if="${agency.phone != null}" th:text="${agency.phone}">Phone</p>
+                <p th:text="${agency.email}">Email</p>
+            </div>
+        </div>
+
+        <form method="post" th:action="@{/portal/{token}(token=${project.magicToken})}"
+              enctype="multipart/form-data" class="space-y-6">
+
+            <div th:each="field : ${fields}" class="glass rounded-2xl p-5">
+                <div class="flex items-center gap-2 mb-3">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-500/10' : (field.fieldType == 'PASSWORD' ? 'bg-orange-500/10' : (field.fieldType == 'URL' ? 'bg-purple-500/10' : (field.fieldType == 'NUMBER' ? 'bg-cyan-500/10' : 'bg-blue-500/10')))}">
+                        <span class="text-xs font-bold"
+                              th:classappend="${field.fieldType == 'FILE' ? 'text-green-400' : (field.fieldType == 'PASSWORD' ? 'text-orange-400' : (field.fieldType == 'URL' ? 'text-purple-400' : (field.fieldType == 'NUMBER' ? 'text-cyan-400' : 'text-blue-400')))}"
+                              th:text="${field.fieldType == 'FILE' ? '↑' : (field.fieldType == 'PASSWORD' ? '#' : (field.fieldType == 'URL' ? '↗' : (field.fieldType == 'NUMBER' ? '#' : 'T')))}">T</span>
+                    </div>
+                    <div>
+                        <label class="font-medium text-sm" th:text="${field.label}">Label</label>
+                        <span th:if="${field.required}" class="text-red-400 text-xs ml-1">*</span>
+                    </div>
+                </div>
+
+                <p th:if="${field.description}" class="text-xs text-gray-400 mb-3" th:text="${field.description}">Description</p>
+                <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-600 mb-3">
+                    Max <span th:text="${field.maxCount}">1</span> file(s),
+                    <span th:text="${field.maxFileSizeMb}">10</span> MB each
+                    <span th:if="${field.allowedFileTypes != null}"> &mdash; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
+                </p>
+
+                <div th:if="${field.fieldType == 'FILE'}">
+                    <input type="file" th:name="'file'" th:multiple="${field.maxCount > 1 ? 'multiple' : null}"
+                           class="w-full text-sm text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 file:cursor-pointer cursor-pointer"
+                           th:required="${field.required}">
+                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
+                         class="mt-2 text-xs text-green-400 flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span th:text="'Uploaded: ' + ${uf.originalFilename}">Uploaded</span>
+                    </div>
+                </div>
+
+                <div th:unless="${field.fieldType == 'FILE'}">
+                    <input th:if="${field.fieldType == 'PASSWORD'}" type="password" th:name="'textValue'"
+                           th:required="${field.required}" th:placeholder="${field.placeholderText}"
+                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                    <input th:if="${field.fieldType == 'URL'}" type="url" th:name="'textValue'"
+                           th:required="${field.required}" th:placeholder="${field.placeholderText ?: 'https://...'}"
+                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                    <input th:if="${field.fieldType == 'NUMBER'}" type="number" th:name="'textValue'"
+                           th:required="${field.required}" th:placeholder="${field.placeholderText}"
+                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                    <textarea th:if="${field.fieldType == 'TEXT'}" th:name="'textValue'" rows="4"
+                              th:required="${field.required}" th:placeholder="${field.placeholderText}"
+                              class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm resize-y"></textarea>
+                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"
+                         class="mt-2 text-xs text-green-400 flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Previously provided</span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold py-4 rounded-2xl transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer text-base">
+                Submit Content
+            </button>
+        </form>
+
+        <p class="text-center text-gray-600 text-xs mt-6">Powered by <span class="text-indigo-400 font-medium">BriefDrop</span> &mdash; Secure content delivery.</p>
+    </main>
+
+</body>
+</html>

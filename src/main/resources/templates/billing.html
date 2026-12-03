@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Billing — BriefDrop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.06); }
+        .pricing-popular { background: linear-gradient(rgba(15,23,42,1),rgba(15,23,42,1)) padding-box, linear-gradient(135deg,#f59e0b,#ef4444) border-box; border: 1px solid transparent; }
+    </style>
+</head>
+<body class="bg-[#030712] text-gray-100 min-h-screen">
+
+    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <a href="/app/dashboard" class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</a>
+            <div class="flex items-center gap-4 sm:gap-6">
+                <a href="/app/dashboard" class="text-sm text-gray-400 hover:text-white">Dashboard</a>
+                <a href="/app/projects" class="text-sm text-gray-400 hover:text-white">Projects</a>
+                <a href="/app/templates" class="text-sm text-gray-400 hover:text-white">Templates</a>
+                <a href="/app/billing" class="text-sm text-white">Billing</a>
+                <form th:action="@{/logout}" method="post" class="inline">
+                    <button class="text-sm text-gray-400 hover:text-white cursor-pointer">Logout</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <div class="text-center mb-10">
+            <h1 class="text-3xl font-bold">Billing</h1>
+            <p class="text-gray-400 mt-2">Current plan: <span class="text-indigo-400 font-semibold" th:text="${currentPlan.name}">FREE</span></p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+            <div th:each="plan : ${plans}" class="glass rounded-2xl p-6 flex flex-col"
+                 th:classappend="${plan.name == 'LIFETIME' ? ' pricing-popular relative' : ''}">
+                <div th:if="${plan.name == 'LIFETIME'}" class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-black text-xs font-bold px-4 py-1 rounded-full whitespace-nowrap">Most Popular</div>
+                <h3 class="text-lg font-bold" th:text="${plan.name}">FREE</h3>
+                <div class="mt-2">
+                    <span class="text-3xl font-black" th:text="'$' + ${plan.priceUsd}">$0</span>
+                    <span class="text-gray-500 text-sm" th:unless="${plan.isLifetime}">/mo</span>
+                    <span class="text-gray-500 text-sm" th:if="${plan.isLifetime}"> one-time</span>
+                </div>
+                <ul class="mt-6 space-y-2 text-sm text-gray-300 flex-1">
+                    <li class="flex items-center gap-2"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="${plan.maxProjects} + ' projects'">1 project</span></li>
+                    <li class="flex items-center gap-2"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="${plan.maxStorageMb + ' MB storage'}">100 MB</span></li>
+                    <li th:if="${plan.hasReminders}" class="flex items-center gap-2"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>Auto reminders</li>
+                    <li th:if="${plan.hasWhiteLabel}" class="flex items-center gap-2"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>White-label</li>
+                    <li th:if="${plan.hasCustomDomain}" class="flex items-center gap-2"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>Custom domain (CNAME)</li>
+                </ul>
+                <button th:if="${plan.name == currentPlan.name}"
+                        class="mt-6 w-full py-2.5 rounded-xl border border-white/10 text-gray-500 text-sm cursor-default">Current Plan</button>
+                <button th:unless="${plan.name == currentPlan.name}"
+                        class="mt-6 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition-colors cursor-pointer"
+                        onclick="alert('Stripe integration coming soon. This is a demo.')">Upgrade</button>
+            </div>
+        </div>
+    </main>
+
+</body>
+</html>

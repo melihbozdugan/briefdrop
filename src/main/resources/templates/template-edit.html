@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{tpl.editTitle} + ' — BriefDrop'">Edit Template — BriefDrop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
+        select option { background: #111827; color: #d1d5db; }
+    </style>
+</head>
+<body class="bg-[#030712] text-gray-100 min-h-screen">
+
+    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <a href="/app/dashboard" class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</a>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
+                    <a th:href="@{/{id}/edit(id=${template.id}, lang=en)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">EN</a>
+                    <a th:href="@{/{id}/edit(id=${template.id}, lang=tr)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">TR</a>
+                </div>
+                <a th:href="@{/app/templates/{id}(id=${template.id})}" class="text-sm text-gray-400 hover:text-white" th:text="#{app.back}">Back</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-12">
+        <h1 class="text-3xl font-bold mb-8" th:text="#{tpl.editTitle}">Edit Template</h1>
+
+        <form method="post" th:action="@{/app/templates/{id}/edit(id=${template.id})}" class="space-y-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-300 mb-1.5" th:text="#{tpl.name}">Template Name</label>
+                <input type="text" name="name" required th:value="${template.name}"
+                       class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                       th:placeholder="#{tpl.namePlaceholder}">
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-3">
+                    <label class="text-sm font-medium text-gray-300" th:text="#{tpl.fields}">Fields</label>
+                    <button type="button" onclick="addField()" class="text-indigo-400 hover:text-indigo-300 text-sm font-medium cursor-pointer" th:text="#{tpl.addField}">+ Add Field</button>
+                </div>
+
+                <div id="fields-container" class="space-y-4">
+                    <div class="field-row glass rounded-2xl p-5" th:each="field, iter : ${template.fields}">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.fieldLabel}">Field Label</label>
+                                <input type="text" name="fieldLabel" th:value="${field.label}" required
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.fieldType}">Field Type</label>
+                                <select name="fieldType" onchange="toggleFileOptions(this)"
+                                        class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-gray-300 focus:outline-none focus:border-indigo-500 transition-all">
+                                    <option value="TEXT" th:selected="${field.fieldType == 'TEXT'}" th:text="#{tpl.typeText}">Text</option>
+                                    <option value="FILE" th:selected="${field.fieldType == 'FILE'}" th:text="#{tpl.typeFile}">File</option>
+                                    <option value="PASSWORD" th:selected="${field.fieldType == 'PASSWORD'}" th:text="#{tpl.typePassword}">Password</option>
+                                    <option value="URL" th:selected="${field.fieldType == 'URL'}" th:text="#{tpl.typeUrl}">URL</option>
+                                    <option value="NUMBER" th:selected="${field.fieldType == 'NUMBER'}" th:text="#{tpl.typeNumber}">Number</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.fieldDesc}">Description</label>
+                                <input type="text" name="fieldDesc" th:value="${field.description}"
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.fieldPlaceholder}">Placeholder</label>
+                                <input type="text" name="fieldPlaceholder" th:value="${field.placeholderText}"
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                        </div>
+                        <div class="file-options grid grid-cols-1 sm:grid-cols-3 gap-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.maxFiles}">Max Files</label>
+                                <input type="number" name="fieldMaxCount" th:value="${field.maxCount}" min="1" max="50"
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.maxFileSize}">Max Size</label>
+                                <input type="number" name="fieldMaxSize" th:value="${field.maxFileSizeMb}" min="1" max="500"
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1" th:text="#{tpl.allowedTypes}">Allowed Types</label>
+                                <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}"
+                                       class="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                            </div>
+                        </div>
+                        <button type="button" onclick="this.closest('.field-row').remove()"
+                                class="mt-4 hidden sm:inline-block text-red-400 hover:text-red-300 text-sm cursor-pointer" th:text="#{tpl.removeField}">Remove</button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold py-3 rounded-xl transition-all duration-200 cursor-pointer" th:text="#{app.save}">
+                Save Changes
+            </button>
+        </form>
+    </main>
+
+    <script>
+        function addField() {
+            var row = document.querySelector('.field-row').cloneNode(true);
+            row.querySelectorAll('input').forEach(function(i) { i.value = ''; });
+            row.querySelectorAll('select').forEach(function(s) { s.selectedIndex = 0; });
+            document.getElementById('fields-container').appendChild(row);
+        }
+        function toggleFileOptions(sel) {
+            var opts = sel.closest('.field-row').querySelector('.file-options');
+            opts.style.display = sel.value === 'FILE' ? '' : 'none';
+        }
+    </script>
+</body>
+</html>

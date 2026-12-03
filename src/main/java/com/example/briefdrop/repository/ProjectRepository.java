@@ -1,0 +1,20 @@
+package com.example.briefdrop.repository;
+
+import com.example.briefdrop.entity.Project;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface ProjectRepository extends JpaRepository<Project, Long> {
+
+    List<Project> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    Optional<Project> findByMagicToken(String magicToken);
+
+    long countByUserId(Long userId);
+
+    long countByUserIdAndStatus(Long userId, String status);
+}

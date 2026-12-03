@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${template.name} + ' — BriefDrop'">Template — BriefDrop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
+        select option { background: #111827; color: #d1d5db; }
+    </style>
+</head>
+<body class="bg-[#030712] text-gray-100 min-h-screen">
+
+    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
+            <a href="/app/dashboard" class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</a>
+            <a href="/app/templates" class="text-sm text-gray-400 hover:text-white">Back</a>
+        </div>
+    </nav>
+
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-12">
+        <div class="flex items-center gap-2 mb-6">
+            <span th:if="${template.default}" class="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-full font-medium">Default</span>
+            <span th:unless="${template.default}" class="text-xs bg-indigo-500/20 text-indigo-400 px-2 py-1 rounded-full font-medium">Custom</span>
+        </div>
+        <h1 class="text-3xl font-bold mb-8" th:text="${template.name}">Template Name</h1>
+
+        <div class="space-y-3">
+            <div th:each="field : ${template.fields}" class="glass rounded-xl p-4">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-500/10' : (field.fieldType == 'PASSWORD' ? 'bg-orange-500/10' : (field.fieldType == 'URL' ? 'bg-purple-500/10' : (field.fieldType == 'NUMBER' ? 'bg-cyan-500/10' : 'bg-blue-500/10')))}">
+                        <span th:text="${#strings.substring(field.fieldType, 0, 1)}" class="text-xs font-bold"
+                              th:classappend="${field.fieldType == 'FILE' ? 'text-green-400' : (field.fieldType == 'PASSWORD' ? 'text-orange-400' : (field.fieldType == 'URL' ? 'text-purple-400' : (field.fieldType == 'NUMBER' ? 'text-cyan-400' : 'text-blue-400')))}">T</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium" th:text="${field.label}">Label</p>
+                        <p class="text-xs text-gray-500 mt-0.5" th:text="${field.description}">Desc</p>
+                    </div>
+                    <span class="text-[10px] text-gray-600 font-mono uppercase" th:text="${field.fieldType}">TYPE</span>
+                </div>
+                <div th:if="${field.fieldType == 'FILE'}" class="ml-11 text-xs text-gray-600">
+                    Max <span th:text="${field.maxCount}">1</span> file(s) &middot;
+                    <span th:text="${field.maxFileSizeMb}">10</span> MB each
+                    <span th:if="${field.allowedFileTypes != null}"> &middot; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
+                </div>
+                <div th:if="${field.placeholderText != null and !field.placeholderText.isEmpty()}" class="ml-11 text-xs text-gray-600 mt-1">
+                    Placeholder: <span th:text="${field.placeholderText}">text</span>
+                </div>
+            </div>
+        </div>
+
+        <a href="/app/projects/new" class="mt-8 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold px-6 py-3 rounded-xl transition-all inline-block text-sm cursor-pointer">
+            Use This Template
+        </a>
+        <a th:href="@{/app/templates/{id}/edit(id=${template.id})}" class="mt-8 ml-3 bg-white/5 border border-white/10 hover:bg-white/10 text-white font-semibold px-6 py-3 rounded-xl transition-all inline-block text-sm cursor-pointer">
+            Edit Template
+        </a>
+    </main>
+
+</body>
+</html>
