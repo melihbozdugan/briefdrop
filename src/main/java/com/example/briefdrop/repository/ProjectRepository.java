@@ -12,6 +12,10 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    Optional<Project> findByIdAndUserId(Long id, Long userId);
+
+    boolean existsByTemplateId(Long templateId);
+
     Optional<Project> findByMagicToken(String magicToken);
 
     long countByUserId(Long userId);

@@ -21,10 +21,23 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/api/waitlist", "/css/**", "/img/**", "/js/**").permitAll()
-                .requestMatchers("/login", "/register", "/error").permitAll()
+                .requestMatchers(
+                        "/",
+                        "/api/waitlist",
+                        "/portal/**",
+                        "/login",
+                        "/register",
+                        "/error",
+                        "/css/**",
+                        "/img/**",
+                        "/js/**",
+                        "/favicon.ico"
+                ).permitAll()
                 .requestMatchers("/app/**").authenticated()
-                .anyRequest().permitAll()
+                .anyRequest().authenticated()
+            )
+            .csrf(csrf -> csrf
+                .ignoringRequestMatchers("/api/waitlist")
             )
             .formLogin(form -> form
                 .loginPage("/login")

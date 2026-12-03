@@ -3,13 +3,16 @@ package com.example.briefdrop.controller;
 import com.example.briefdrop.entity.FormField;
 import com.example.briefdrop.entity.Template;
 import com.example.briefdrop.entity.User;
+import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.TemplateRepository;
 import com.example.briefdrop.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -20,10 +23,13 @@ public class TemplateController {
 
     private final TemplateRepository templateRepository;
     private final UserRepository userRepository;
+    private final ProjectRepository projectRepository;
 
-    public TemplateController(TemplateRepository templateRepository, UserRepository userRepository) {
+    public TemplateController(TemplateRepository templateRepository, UserRepository userRepository,
+                              ProjectRepository projectRepository) {
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
+        this.projectRepository = projectRepository;
     }
 
     @GetMapping
@@ -81,7 +87,8 @@ public class TemplateController {
     @GetMapping("/{id}")
     public String view(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Template template = templateRepository.findById(id).orElseThrow();
+        Template template = templateRepository.findAccessibleById(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("template", template);
         model.addAttribute("user", user);
         return "template-view";
@@ -90,7 +97,8 @@ public class TemplateController {
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Template template = templateRepository.findById(id).orElseThrow();
+        Template template = templateRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         model.addAttribute("template", template);
         model.addAttribute("user", user);
         return "template-edit";
@@ -108,7 +116,14 @@ public class TemplateController {
                          @RequestParam(required = false) String[] fieldFileTypes,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Template template = templateRepository.findById(id).orElseThrow();
+        Template template = templateRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        if (projectRepository.existsByTemplateId(id)) {
+            redirect.addFlashAttribute("error", "This template is used by existing projects and cannot be edited.");
+            return "redirect:/app/templates/" + id;
+        }
+
         template.setName(name);
         template.getFields().clear();
 

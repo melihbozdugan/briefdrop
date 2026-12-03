@@ -8,11 +8,13 @@ import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -69,7 +71,8 @@ public class ProjectController {
             return "redirect:/app/projects";
         }
 
-        Template template = templateRepository.findById(templateId).orElseThrow();
+        Template template = templateRepository.findAccessibleById(templateId, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Plan plan = limitService.getUserPlan(user);
 
         Project project = new Project();
@@ -89,7 +92,8 @@ public class ProjectController {
     @GetMapping("/{id}/link")
     public String showLink(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Project project = projectRepository.findById(id).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("project", project);
         model.addAttribute("user", user);
         return "project-link";
@@ -98,7 +102,8 @@ public class ProjectController {
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Project project = projectRepository.findById(id).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
         model.addAttribute("project", project);
         model.addAttribute("files", files);
@@ -109,7 +114,8 @@ public class ProjectController {
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        Project project = projectRepository.findById(id).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("project", project);
         model.addAttribute("user", user);
         return "project-edit";
@@ -119,7 +125,9 @@ public class ProjectController {
     public String update(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
                          RedirectAttributes redirect) {
-        Project project = projectRepository.findById(id).orElseThrow();
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         project.setName(name);
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
