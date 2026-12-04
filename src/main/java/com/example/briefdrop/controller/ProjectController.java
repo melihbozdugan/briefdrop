@@ -8,7 +8,7 @@ import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
-import org.springframework.core.io.FileSystemResource;
+import com.example.briefdrop.service.StorageService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.io.IOException;
 import java.util.List;
 
 @Controller
@@ -35,16 +36,18 @@ public class ProjectController {
     private final LimitService limitService;
     private final ReminderService reminderService;
     private final UploadedFileRepository uploadedFileRepository;
+    private final StorageService storageService;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService, ReminderService reminderService,
-                             UploadedFileRepository uploadedFileRepository) {
+                             UploadedFileRepository uploadedFileRepository, StorageService storageService) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
         this.limitService = limitService;
         this.reminderService = reminderService;
         this.uploadedFileRepository = uploadedFileRepository;
+        this.storageService = storageService;
     }
 
     @GetMapping
@@ -173,14 +176,20 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
-        Resource resource = new FileSystemResource(file.getFilePath());
-        if (!resource.exists() || !resource.isReadable()) {
+        if (!storageService.exists(file.getFilePath())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        Resource resource;
+        try {
+            resource = storageService.loadAsResource(file.getFilePath());
+        } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
         String filename = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
             ? file.getOriginalFilename()
-            : resource.getFilename();
+            : file.getFilePath();
         String safeFilename = filename == null
             ? "download"
             : filename.replace("\"", "").replace("\r", "").replace("\n", "");

@@ -3,8 +3,7 @@ package com.example.briefdrop.controller;
 import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
-import jakarta.annotation.PostConstruct;
-import org.springframework.beans.factory.annotation.Value;
+import com.example.briefdrop.service.StorageService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -13,18 +12,14 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Controller
 @RequestMapping("/portal")
@@ -32,18 +27,13 @@ public class PortalController {
 
     private final ProjectRepository projectRepository;
     private final UploadedFileRepository uploadedFileRepository;
+    private final StorageService storageService;
 
-    @Value("${briefdrop.upload.dir:uploads}")
-    private String uploadDir;
-
-    public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository) {
+    public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
+                            StorageService storageService) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
-    }
-
-    @PostConstruct
-    public void init() throws IOException {
-        Files.createDirectories(uploadRoot());
+        this.storageService = storageService;
     }
 
     @GetMapping("/{token}")
@@ -75,7 +65,6 @@ public class PortalController {
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
 
         List<FormField> fields = project.getTemplate().getFields();
-        Path root = uploadRoot();
 
         for (FormField field : fields) {
             if ("FILE".equals(field.getFieldType())) {
@@ -105,21 +94,14 @@ public class PortalController {
                 }
 
                 String safeName = sanitizeFilename(uploaded.getOriginalFilename());
-                String filename = UUID.randomUUID() + "_" + safeName;
-                Path dest = root.resolve(filename).normalize();
-                if (!dest.toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize())) {
-                    redirect.addFlashAttribute("error",
-                        "\"" + field.getLabel() + "\" has an invalid file name.");
-                    return "redirect:/portal/" + token;
-                }
-                Files.copy(uploaded.getInputStream(), dest, StandardCopyOption.REPLACE_EXISTING);
+                String key = storageService.store(uploaded, safeName);
 
                 UploadedFile uf = uploadedFileRepository
                     .findByProjectIdAndFormFieldId(project.getId(), field.getId())
                     .orElse(new UploadedFile());
                 uf.setProject(project);
                 uf.setFormField(field);
-                uf.setFilePath(dest.toString());
+                uf.setFilePath(key);
                 uf.setOriginalFilename(safeName);
                 uf.setFileSize(uploaded.getSize());
                 uf.setTextValue(null);
@@ -174,10 +156,6 @@ public class PortalController {
             project.setStatus("PENDING");
         }
         projectRepository.save(project);
-    }
-
-    private Path uploadRoot() {
-        return Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
     private String extensionOf(String originalFilename) {
