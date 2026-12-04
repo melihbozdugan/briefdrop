@@ -28,7 +28,7 @@
         <h1 class="text-2xl font-bold mb-2">Project Created!</h1>
         <p class="text-gray-400 mb-8">Share this link with your client. No password needed.</p>
 
-        <div th:with="link=${'http://localhost:8080/portal/' + project.magicToken}">
+        <div th:with="link=${portalUrl}">
             <div class="glass rounded-2xl p-4 mb-4 flex items-center gap-3">
                 <input type="text" th:value="${link}" readonly
                        class="flex-1 bg-transparent text-sm text-white outline-none"

@@ -21,6 +21,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.List;
 
@@ -107,7 +108,12 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String portalUrl = ServletUriComponentsBuilder.fromCurrentContextPath()
+            .path("/portal/")
+            .path(project.getMagicToken())
+            .toUriString();
         model.addAttribute("project", project);
+        model.addAttribute("portalUrl", portalUrl);
         model.addAttribute("user", user);
         return "project-link";
     }
@@ -137,11 +143,15 @@ public class ProjectController {
     @PostMapping("/{id}/edit")
     public String update(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
+                         @RequestParam(required = false) String clientName,
+                         @RequestParam(required = false) String clientEmail,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         project.setName(name);
+        project.setClientName((clientName != null && !clientName.isBlank()) ? clientName.trim() : null);
+        project.setClientEmail((clientEmail != null && !clientEmail.isBlank()) ? clientEmail.trim() : null);
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
         return "redirect:/app/projects/" + id;

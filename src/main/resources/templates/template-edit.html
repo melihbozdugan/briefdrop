@@ -19,8 +19,8 @@
             <a href="/app/dashboard" class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</a>
             <div class="flex items-center gap-4">
                 <div class="flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
-                    <a th:href="@{/{id}/edit(id=${template.id}, lang=en)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">EN</a>
-                    <a th:href="@{/{id}/edit(id=${template.id}, lang=tr)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">TR</a>
+                    <a th:href="@{/app/templates/{id}/edit(id=${template.id}, lang=en)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">EN</a>
+                    <a th:href="@{/app/templates/{id}/edit(id=${template.id}, lang=tr)}" class="px-2 py-0.5 rounded text-xs text-gray-400 hover:text-white cursor-pointer">TR</a>
                 </div>
                 <a th:href="@{/app/templates/{id}(id=${template.id})}" class="text-sm text-gray-400 hover:text-white" th:text="#{app.back}">Back</a>
             </div>

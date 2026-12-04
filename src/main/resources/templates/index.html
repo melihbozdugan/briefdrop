@@ -344,7 +344,7 @@
         data-submit-text="#{modal.submit}"
         data-error="#{modal.error}"></div>
 
-    <script>
+    <script th:inline="javascript">
         let selectedPlan = 'ltd';
         const pageCurrency = /*[[${currency}]]*/ 'USD';
         const pageCountry = /*[[${countryCode}]]*/ 'XX';

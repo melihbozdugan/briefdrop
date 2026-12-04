@@ -38,10 +38,6 @@ public class LimitService {
     }
 
     public long getStorageUsedMb(User user) {
-        // Simplified: sum of uploaded file sizes across all user projects
-        return uploadedFileRepository.findAll().stream()
-            .filter(f -> f.getFileSize() != null)
-            .mapToLong(f -> f.getFileSize() != null ? f.getFileSize() : 0)
-            .sum() / (1024 * 1024);
+        return uploadedFileRepository.sumFileSizeByUserId(user.getId()) / (1024 * 1024);
     }
 }
