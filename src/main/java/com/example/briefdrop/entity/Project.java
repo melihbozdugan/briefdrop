@@ -22,6 +22,12 @@ public class Project {
     @Column(nullable = false, length = 300)
     private String name;
 
+    @Column(name = "client_name", length = 150)
+    private String clientName;
+
+    @Column(name = "client_email", length = 255)
+    private String clientEmail;
+
     @Column(name = "magic_token", nullable = false, unique = true, length = 64)
     private String magicToken;
 
@@ -56,6 +62,10 @@ public class Project {
     public void setTemplate(Template template) { this.template = template; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public String getClientName() { return clientName; }
+    public void setClientName(String clientName) { this.clientName = clientName; }
+    public String getClientEmail() { return clientEmail; }
+    public void setClientEmail(String clientEmail) { this.clientEmail = clientEmail; }
     public String getMagicToken() { return magicToken; }
     public void setMagicToken(String magicToken) { this.magicToken = magicToken; }
     public String getStatus() { return status; }

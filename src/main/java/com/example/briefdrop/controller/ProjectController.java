@@ -8,7 +8,12 @@ import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -63,6 +68,8 @@ public class ProjectController {
     public String create(@AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
                          @RequestParam Long templateId,
+                         @RequestParam(required = false) String clientName,
+                         @RequestParam(required = false) String clientEmail,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
@@ -79,6 +86,12 @@ public class ProjectController {
         project.setUser(user);
         project.setTemplate(template);
         project.setName(name);
+        if (clientName != null && !clientName.isBlank()) {
+            project.setClientName(clientName.trim());
+        }
+        if (clientEmail != null && !clientEmail.isBlank()) {
+            project.setClientEmail(clientEmail.trim());
+        }
         projectRepository.save(project);
 
         if (plan.isHasReminders()) {
@@ -132,5 +145,39 @@ public class ProjectController {
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
         return "redirect:/app/projects/" + id;
+    }
+
+    @GetMapping("/{projectId}/files/{fileId}")
+    public ResponseEntity<Resource> downloadFile(@PathVariable Long projectId,
+                                                 @PathVariable Long fileId,
+                                                 @AuthenticationPrincipal UserDetails principal) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        projectRepository.findByIdAndUserId(projectId, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        UploadedFile file = uploadedFileRepository.findById(fileId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (file.getProject() == null || !projectId.equals(file.getProject().getId())
+                || file.getFilePath() == null || file.getFilePath().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        Resource resource = new FileSystemResource(file.getFilePath());
+        if (!resource.exists() || !resource.isReadable()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        String filename = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
+            ? file.getOriginalFilename()
+            : resource.getFilename();
+        String safeFilename = filename == null
+            ? "download"
+            : filename.replace("\"", "").replace("\r", "").replace("\n", "");
+
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .body(resource);
     }
 }

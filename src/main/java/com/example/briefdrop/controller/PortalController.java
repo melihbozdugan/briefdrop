@@ -9,12 +9,21 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Controller
@@ -34,17 +43,25 @@ public class PortalController {
 
     @PostConstruct
     public void init() throws IOException {
-        Files.createDirectories(Paths.get(uploadDir));
+        Files.createDirectories(uploadRoot());
     }
 
     @GetMapping("/{token}")
     public String portal(@PathVariable String token, Model model) {
         return projectRepository.findByMagicToken(token)
             .map(project -> {
+                List<UploadedFile> existing = uploadedFileRepository.findByProjectId(project.getId());
+                Map<Long, UploadedFile> existingMap = new LinkedHashMap<>();
+                for (UploadedFile uf : existing) {
+                    if (uf.getFormField() != null) {
+                        existingMap.put(uf.getFormField().getId(), uf);
+                    }
+                }
                 model.addAttribute("project", project);
                 model.addAttribute("agency", project.getUser());
                 model.addAttribute("fields", project.getTemplate().getFields());
-                model.addAttribute("existing", uploadedFileRepository.findByProjectId(project.getId()));
+                model.addAttribute("existing", existing);
+                model.addAttribute("existingMap", existingMap);
                 return "portal";
             })
             .orElse("portal-invalid");
@@ -52,23 +69,50 @@ public class PortalController {
 
     @PostMapping("/{token}")
     public String upload(@PathVariable String token,
-                         @RequestParam(required = false) List<Long> fieldId,
-                         @RequestParam(required = false) List<String> textValue,
-                         @RequestParam(required = false) List<MultipartFile> file) throws IOException {
+                         MultipartHttpServletRequest request,
+                         RedirectAttributes redirect) throws IOException {
         Project project = projectRepository.findByMagicToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
 
         List<FormField> fields = project.getTemplate().getFields();
+        Path root = uploadRoot();
 
-        for (int i = 0; i < fields.size(); i++) {
-            FormField field = fields.get(i);
-            String text = (textValue != null && i < textValue.size()) ? textValue.get(i) : null;
-            MultipartFile uploaded = (file != null && i < file.size()) ? file.get(i) : null;
+        for (FormField field : fields) {
+            if ("FILE".equals(field.getFieldType())) {
+                MultipartFile uploaded = request.getFile("file_" + field.getId());
+                if (uploaded == null || uploaded.isEmpty()) {
+                    continue;
+                }
 
-            if ("FILE".equals(field.getFieldType()) && uploaded != null && !uploaded.isEmpty()) {
-                String filename = UUID.randomUUID() + "_" + uploaded.getOriginalFilename();
-                Path dest = Paths.get(uploadDir, filename);
-                Files.copy(uploaded.getInputStream(), dest);
+                if (field.getMaxFileSizeMb() > 0) {
+                    long maxBytes = field.getMaxFileSizeMb() * 1024L * 1024L;
+                    if (uploaded.getSize() > maxBytes) {
+                        redirect.addFlashAttribute("error",
+                            "\"" + field.getLabel() + "\" exceeds the maximum allowed size of "
+                                + field.getMaxFileSizeMb() + " MB.");
+                        return "redirect:/portal/" + token;
+                    }
+                }
+
+                if (field.getAllowedFileTypes() != null && !field.getAllowedFileTypes().isBlank()) {
+                    String ext = extensionOf(uploaded.getOriginalFilename());
+                    if (!isAllowedExtension(ext, field.getAllowedFileTypes())) {
+                        redirect.addFlashAttribute("error",
+                            "\"" + field.getLabel() + "\" has an unsupported file type. Allowed: "
+                                + field.getAllowedFileTypes() + ".");
+                        return "redirect:/portal/" + token;
+                    }
+                }
+
+                String safeName = sanitizeFilename(uploaded.getOriginalFilename());
+                String filename = UUID.randomUUID() + "_" + safeName;
+                Path dest = root.resolve(filename).normalize();
+                if (!dest.toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize())) {
+                    redirect.addFlashAttribute("error",
+                        "\"" + field.getLabel() + "\" has an invalid file name.");
+                    return "redirect:/portal/" + token;
+                }
+                Files.copy(uploaded.getInputStream(), dest, StandardCopyOption.REPLACE_EXISTING);
 
                 UploadedFile uf = uploadedFileRepository
                     .findByProjectIdAndFormFieldId(project.getId(), field.getId())
@@ -76,11 +120,15 @@ public class PortalController {
                 uf.setProject(project);
                 uf.setFormField(field);
                 uf.setFilePath(dest.toString());
-                uf.setOriginalFilename(uploaded.getOriginalFilename());
+                uf.setOriginalFilename(safeName);
                 uf.setFileSize(uploaded.getSize());
                 uf.setTextValue(null);
                 uploadedFileRepository.save(uf);
-            } else if ("TEXT".equals(field.getFieldType()) || "PASSWORD".equals(field.getFieldType())) {
+            } else if ("TEXT".equals(field.getFieldType())
+                    || "PASSWORD".equals(field.getFieldType())
+                    || "URL".equals(field.getFieldType())
+                    || "NUMBER".equals(field.getFieldType())) {
+                String text = request.getParameter("text_" + field.getId());
                 if (text != null && !text.isBlank()) {
                     UploadedFile uf = uploadedFileRepository
                         .findByProjectIdAndFormFieldId(project.getId(), field.getId())
@@ -90,21 +138,91 @@ public class PortalController {
                     uf.setFilePath(null);
                     uf.setOriginalFilename(null);
                     uf.setFileSize(null);
-                    uf.setTextValue(text);
+                    uf.setTextValue(text.trim());
                     uploadedFileRepository.save(uf);
                 }
             }
         }
 
-        long uploadedCount = uploadedFileRepository.countByProjectId(project.getId());
-        long requiredCount = fields.stream().filter(FormField::isRequired).count();
-        if (uploadedCount >= requiredCount) {
-            project.setStatus("COMPLETED");
-        } else {
-            project.setStatus("IN_PROGRESS");
-        }
-        projectRepository.save(project);
+        updateStatus(project, fields);
 
         return "redirect:/portal/" + token + "?success";
+    }
+
+    private void updateStatus(Project project, List<FormField> fields) {
+        Set<Long> providedFieldIds = new HashSet<>();
+        for (UploadedFile uf : uploadedFileRepository.findByProjectId(project.getId())) {
+            if (uf.getFormField() == null) {
+                continue;
+            }
+            boolean hasFile = uf.getFilePath() != null && !uf.getFilePath().isBlank();
+            boolean hasText = uf.getTextValue() != null && !uf.getTextValue().isBlank();
+            if (hasFile || hasText) {
+                providedFieldIds.add(uf.getFormField().getId());
+            }
+        }
+
+        boolean allRequiredProvided = fields.stream()
+            .filter(FormField::isRequired)
+            .allMatch(f -> providedFieldIds.contains(f.getId()));
+
+        if (allRequiredProvided) {
+            project.setStatus("COMPLETED");
+        } else if (!providedFieldIds.isEmpty()) {
+            project.setStatus("IN_PROGRESS");
+        } else {
+            project.setStatus("PENDING");
+        }
+        projectRepository.save(project);
+    }
+
+    private Path uploadRoot() {
+        return Paths.get(uploadDir).toAbsolutePath().normalize();
+    }
+
+    private String extensionOf(String originalFilename) {
+        if (originalFilename == null) {
+            return "";
+        }
+        int dot = originalFilename.lastIndexOf('.');
+        if (dot < 0 || dot == originalFilename.length() - 1) {
+            return "";
+        }
+        return originalFilename.substring(dot).toLowerCase(Locale.ROOT);
+    }
+
+    private boolean isAllowedExtension(String ext, String allowedFileTypes) {
+        if (ext.isEmpty()) {
+            return false;
+        }
+        String normalizedExt = ext.startsWith(".") ? ext : "." + ext;
+        for (String raw : allowedFileTypes.split(",")) {
+            String candidate = raw.trim().toLowerCase(Locale.ROOT);
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            if (!candidate.startsWith(".")) {
+                candidate = "." + candidate;
+            }
+            if (candidate.equals(normalizedExt)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String sanitizeFilename(String originalFilename) {
+        String name = originalFilename == null ? "" : originalFilename;
+        try {
+            name = Paths.get(name).getFileName().toString();
+        } catch (InvalidPathException e) {
+            int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+            name = slash >= 0 ? name.substring(slash + 1) : name;
+        }
+        name = name.replace('\u0000', '_').replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (name.isBlank() || name.equals(".") || name.equals("..")) {
+            name = "upload";
+        }
+        return name;
     }
 }
