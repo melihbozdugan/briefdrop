@@ -3,6 +3,7 @@ package com.example.briefdrop.controller;
 import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
+import com.example.briefdrop.service.AgentQueueService;
 import com.example.briefdrop.service.StorageService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,12 +29,14 @@ public class PortalController {
     private final ProjectRepository projectRepository;
     private final UploadedFileRepository uploadedFileRepository;
     private final StorageService storageService;
+    private final AgentQueueService agentQueueService;
 
     public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
-                            StorageService storageService) {
+                            StorageService storageService, AgentQueueService agentQueueService) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
+        this.agentQueueService = agentQueueService;
     }
 
     @GetMapping("/{token}")
@@ -114,7 +117,9 @@ public class PortalController {
                 uf.setOriginalFilename(safeName);
                 uf.setFileSize(uploaded.getSize());
                 uf.setTextValue(null);
-                uploadedFileRepository.save(uf);
+                resetAiState(uf);
+                UploadedFile savedFile = uploadedFileRepository.save(uf);
+                agentQueueService.enqueueVerifyFile(project, savedFile);
             } else if ("TEXT".equals(field.getFieldType())
                     || "PASSWORD".equals(field.getFieldType())
                     || "URL".equals(field.getFieldType())
@@ -130,7 +135,9 @@ public class PortalController {
                     uf.setOriginalFilename(null);
                     uf.setFileSize(null);
                     uf.setTextValue(text.trim());
-                    uploadedFileRepository.save(uf);
+                    resetAiState(uf);
+                    UploadedFile savedFile = uploadedFileRepository.save(uf);
+                    agentQueueService.enqueueVerifyFile(project, savedFile);
                 }
             }
         }
@@ -140,8 +147,13 @@ public class PortalController {
         return "redirect:/portal/" + token + "?success";
     }
 
-    private void updateStatus(Project project, List<FormField> fields) {
-        Set<Long> providedFieldIds = new HashSet<>();
+    private void resetAiState(UploadedFile uf) {
+        uf.setAiStatus("PENDING");
+        uf.setAiFeedback(null);
+        uf.setVerifiedAt(null);
+    }
+
+    private void updateStatus(Project project, List<FormField> fields) {        Set<Long> providedFieldIds = new HashSet<>();
         for (UploadedFile uf : uploadedFileRepository.findByProjectId(project.getId())) {
             if (uf.getFormField() == null) {
                 continue;
