@@ -6,6 +6,8 @@ import com.example.briefdrop.entity.Template;
 import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
+import com.example.briefdrop.service.BriefPackagerAgent;
+import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
@@ -40,11 +42,14 @@ public class ProjectController {
     private final StorageService storageService;
     private final AgentLogRepository agentLogRepository;
     private final VerifierAgent verifierAgent;
+    private final ChaserAgent chaserAgent;
+    private final BriefPackagerAgent briefPackagerAgent;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService, ReminderService reminderService,
                              UploadedFileRepository uploadedFileRepository, StorageService storageService,
-                             AgentLogRepository agentLogRepository, VerifierAgent verifierAgent) {
+                             AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
+                             ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -54,6 +59,8 @@ public class ProjectController {
         this.storageService = storageService;
         this.agentLogRepository = agentLogRepository;
         this.verifierAgent = verifierAgent;
+        this.chaserAgent = chaserAgent;
+        this.briefPackagerAgent = briefPackagerAgent;
     }
 
     @GetMapping
@@ -195,6 +202,37 @@ public class ProjectController {
         verifierAgent.sendFixEmail(project, file, file.getAiFeedback(), false);
         redirect.addFlashAttribute("success", "Fix email sent to " + project.getClientEmail() + ".");
         return "redirect:/app/projects/" + projectId;
+    }
+
+    @PostMapping("/{id}/chase")
+    public String sendSmartReminder(@PathVariable Long id,
+                                    @AuthenticationPrincipal UserDetails principal,
+                                    RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        boolean sent = chaserAgent.chaseProject(project, false);
+        if (sent) {
+            redirect.addFlashAttribute("success", "Smart reminder sent to client.");
+        } else {
+            redirect.addFlashAttribute("error",
+                "No reminder sent — ensure client email is set and there are missing or needs-fix items.");
+        }
+        return "redirect:/app/projects/" + id;
+    }
+
+    @PostMapping("/{id}/package-brief")
+    public String generateBrief(@PathVariable Long id,
+                                @AuthenticationPrincipal UserDetails principal,
+                                RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        briefPackagerAgent.packageProject(project);
+        redirect.addFlashAttribute("success", "AI Executive Brief generated.");
+        return "redirect:/app/projects/" + id;
     }
 
     @GetMapping("/{projectId}/files/{fileId}")
