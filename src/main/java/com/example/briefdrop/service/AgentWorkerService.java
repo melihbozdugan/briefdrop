@@ -20,10 +20,17 @@ public class AgentWorkerService {
 
     private final AgentJobRepository agentJobRepository;
     private final VerifierAgent verifierAgent;
+    private final ChaserAgent chaserAgent;
+    private final BriefPackagerAgent briefPackagerAgent;
 
-    public AgentWorkerService(AgentJobRepository agentJobRepository, VerifierAgent verifierAgent) {
+    public AgentWorkerService(AgentJobRepository agentJobRepository,
+                              VerifierAgent verifierAgent,
+                              ChaserAgent chaserAgent,
+                              BriefPackagerAgent briefPackagerAgent) {
         this.agentJobRepository = agentJobRepository;
         this.verifierAgent = verifierAgent;
+        this.chaserAgent = chaserAgent;
+        this.briefPackagerAgent = briefPackagerAgent;
     }
 
     @Scheduled(fixedDelayString = "${briefdrop.agent.poll-ms:5000}")
@@ -44,6 +51,10 @@ public class AgentWorkerService {
         try {
             if ("VERIFY_FILE".equals(job.getJobType())) {
                 verifierAgent.verify(job);
+            } else if ("CHASE_CLIENT".equals(job.getJobType())) {
+                chaserAgent.chase(job);
+            } else if ("PACKAGE_BRIEF".equals(job.getJobType())) {
+                briefPackagerAgent.packageBrief(job);
             } else {
                 job.setStatus("FAILED");
                 job.setLastError("Bilinmeyen iş tipi: " + job.getJobType());

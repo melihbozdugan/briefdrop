@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Verifies a single submitted file/text field with the configured AI provider,
@@ -94,6 +96,32 @@ public class VerifierAgent {
                         "Düzeltme gerekli ancak otomatik e-posta kapalı veya müşteri e-postası yok. Manuel onay bekleniyor.");
             }
         }
+
+        if ("APPROVED".equals(result.status()) && allRequiredFieldsApproved(project)) {
+            agentQueueService.enqueuePackageBrief(project);
+        }
+    }
+
+    private boolean allRequiredFieldsApproved(Project project) {
+        if (project.getTemplate() == null) {
+            return false;
+        }
+
+        List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
+        for (FormField field : project.getTemplate().getFields()) {
+            if (!field.isRequired()) {
+                continue;
+            }
+
+            boolean approved = files.stream()
+                    .anyMatch(f -> f.getFormField() != null
+                            && Objects.equals(f.getFormField().getId(), field.getId())
+                            && "APPROVED".equals(f.getAiStatus()));
+            if (!approved) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void sendFixEmail(Project project, UploadedFile file, String suggestedMessage, boolean automatic) {

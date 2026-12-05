@@ -36,7 +36,8 @@ public class ReminderService {
         reminderRepository.save(reminder);
     }
 
-    @Scheduled(fixedRate = 600000)
+    // Automatic reminders are handled by ChaserAgent to avoid duplicate follow-up e-mails.
+    // @Scheduled(fixedRate = 600000)
     @Transactional
     public void processReminders() {
         List<Reminder> due = reminderRepository.findByActiveTrueAndNextSendAtBefore(Instant.now());
