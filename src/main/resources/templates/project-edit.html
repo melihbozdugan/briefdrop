@@ -41,6 +41,17 @@
                     <p class="text-xs text-gray-500 mt-1.5">Used for automated AI verification feedback and reminders</p>
                 </div>
 
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="autoChaseEmail" value="true" th:checked="${project.autoChaseEmail}"
+                               class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
+                        <span class="min-w-0">
+                            <span class="block text-sm font-medium text-gray-900">Auto-send AI fix emails to client</span>
+                            <span class="block text-xs text-gray-500 mt-0.5">When enabled, the AI verifier automatically emails the client if an uploaded file or answer needs correction. Turn off to review and send manually.</span>
+                        </span>
+                    </label>
+                </div>
+
                 <div class="pt-1">
                     <button type="submit" class="bd-btn-primary w-full">
                         Save Changes

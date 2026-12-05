@@ -9,6 +9,7 @@ import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
+import com.example.briefdrop.service.VerifierAgent;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -37,10 +38,13 @@ public class ProjectController {
     private final ReminderService reminderService;
     private final UploadedFileRepository uploadedFileRepository;
     private final StorageService storageService;
+    private final AgentLogRepository agentLogRepository;
+    private final VerifierAgent verifierAgent;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService, ReminderService reminderService,
-                             UploadedFileRepository uploadedFileRepository, StorageService storageService) {
+                             UploadedFileRepository uploadedFileRepository, StorageService storageService,
+                             AgentLogRepository agentLogRepository, VerifierAgent verifierAgent) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -48,6 +52,8 @@ public class ProjectController {
         this.reminderService = reminderService;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
+        this.agentLogRepository = agentLogRepository;
+        this.verifierAgent = verifierAgent;
     }
 
     @GetMapping
@@ -74,6 +80,7 @@ public class ProjectController {
                          @RequestParam Long templateId,
                          @RequestParam(required = false) String clientName,
                          @RequestParam(required = false) String clientEmail,
+                         @RequestParam(defaultValue = "false") boolean autoChaseEmail,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
@@ -96,6 +103,7 @@ public class ProjectController {
         if (clientEmail != null && !clientEmail.isBlank()) {
             project.setClientEmail(clientEmail.trim());
         }
+        project.setAutoChaseEmail(autoChaseEmail);
         projectRepository.save(project);
 
         if (plan.isHasReminders()) {
@@ -129,6 +137,7 @@ public class ProjectController {
         List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
         model.addAttribute("project", project);
         model.addAttribute("files", files);
+        model.addAttribute("agentLogs", agentLogRepository.findByProjectIdOrderByCreatedAtDesc(project.getId()));
         model.addAttribute("user", user);
         return "project-detail";
     }
@@ -148,6 +157,7 @@ public class ProjectController {
                          @RequestParam String name,
                          @RequestParam(required = false) String clientName,
                          @RequestParam(required = false) String clientEmail,
+                         @RequestParam(defaultValue = "false") boolean autoChaseEmail,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
@@ -155,9 +165,36 @@ public class ProjectController {
         project.setName(name);
         project.setClientName((clientName != null && !clientName.isBlank()) ? clientName.trim() : null);
         project.setClientEmail((clientEmail != null && !clientEmail.isBlank()) ? clientEmail.trim() : null);
+        project.setAutoChaseEmail(autoChaseEmail);
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
         return "redirect:/app/projects/" + id;
+    }
+
+    @PostMapping("/{projectId}/files/{fileId}/send-fix-email")
+    public String sendFixEmail(@PathVariable Long projectId,
+                               @PathVariable Long fileId,
+                               @AuthenticationPrincipal UserDetails principal,
+                               RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(projectId, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        UploadedFile file = uploadedFileRepository.findById(fileId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (file.getProject() == null || !projectId.equals(file.getProject().getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        if (project.getClientEmail() == null || project.getClientEmail().isBlank()) {
+            redirect.addFlashAttribute("error", "No client email is set for this project. Add one before sending a fix email.");
+            return "redirect:/app/projects/" + projectId;
+        }
+
+        verifierAgent.sendFixEmail(project, file, file.getAiFeedback(), false);
+        redirect.addFlashAttribute("success", "Fix email sent to " + project.getClientEmail() + ".");
+        return "redirect:/app/projects/" + projectId;
     }
 
     @GetMapping("/{projectId}/files/{fileId}")

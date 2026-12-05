@@ -92,6 +92,23 @@
                 </div>
 
                 <p th:if="${field.description}" class="text-xs text-gray-500 mb-3" th:text="${field.description}">Description</p>
+
+                <div th:if="${existingMap.containsKey(field.id)}" th:with="uf=${existingMap.get(field.id)}" class="mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span th:if="${uf.aiStatus == 'APPROVED'}"
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Verified</span>
+                        <span th:if="${uf.aiStatus == 'PENDING' or uf.aiStatus == null}"
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking...</span>
+                        <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
+                    </div>
+                    <div th:if="${uf.aiStatus == 'NEEDS_FIX'}"
+                         class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 leading-relaxed"
+                         th:text="${uf.aiFeedback != null and !uf.aiFeedback.isBlank() ? uf.aiFeedback : 'This answer needs a small correction. Please update it and submit again.'}">
+                        This answer needs a small correction.
+                    </div>
+                </div>
+
                 <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-500 mb-3">
                     Max <span th:text="${field.maxCount}">1</span> file(s),
                     <span th:text="${field.maxFileSizeMb}">10</span> MB each

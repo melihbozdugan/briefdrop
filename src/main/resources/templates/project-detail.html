@@ -7,12 +7,24 @@
 
     <main class="max-w-4xl mx-auto px-4 sm:px-6 py-10">
 
+        <div th:if="${success}"
+             class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+             th:text="${success}">Success</div>
+        <div th:if="${error}"
+             class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+             th:text="${error}">Error</div>
+
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
             <div class="min-w-0">
                 <a th:href="@{/app/projects}" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-3">
                     <span aria-hidden="true">&larr;</span> Back to Projects
                 </a>
-                <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight truncate" th:text="${project.name}">Project</h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight truncate" th:text="${project.name}">Project</h1>
+                    <span class="text-[11px] px-2 py-0.5 rounded-full font-medium border shrink-0"
+                          th:classappend="${project.autoChaseEmail ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-gray-100 text-gray-600 border-gray-200'}"
+                          th:text="${project.autoChaseEmail ? 'Auto AI Email: ON' : 'Manual Review'}">Auto AI Email: ON</span>
+                </div>
                 <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
                    class="text-sm text-gray-500 mt-1"
                    th:text="${(project.clientName != null and !project.clientName.isBlank() ? project.clientName : '') +
@@ -68,15 +80,66 @@
                                 Download
                             </a>
                         </div>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <span th:if="${uf.aiStatus == 'APPROVED'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Approved</span>
+                            <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
+                            <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
+                                  th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
+                                  method="post" class="inline">
+                                <button type="submit"
+                                        class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Send Fix Email</button>
+                            </form>
+                        </div>
+                        <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"
+                           class="mt-2 text-xs text-gray-600 leading-relaxed" th:text="${uf.aiFeedback}">feedback</p>
                     </div>
                     <div th:if="${uf.textValue != null}" class="mt-2 p-3 rounded-lg bg-gray-50 border border-gray-200">
                         <p class="text-xs text-gray-600 flex items-start gap-2">
                             <svg class="w-3.5 h-3.5 mt-0.5 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             <span class="text-gray-800 break-all" th:text="${uf.textValue}">text</span>
                         </p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <span th:if="${uf.aiStatus == 'APPROVED'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Approved</span>
+                            <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
+                            <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
+                                  th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
+                                  method="post" class="inline">
+                                <button type="submit"
+                                        class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Send Fix Email</button>
+                            </form>
+                        </div>
+                        <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"
+                           class="mt-2 text-xs text-gray-600 leading-relaxed" th:text="${uf.aiFeedback}">feedback</p>
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="bd-card p-5 mt-6">
+            <div class="flex items-center gap-2 mb-4">
+                <svg class="w-4 h-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <h2 class="text-sm font-semibold text-gray-900">AI Agent Activity</h2>
+            </div>
+            <p th:if="${agentLogs == null or agentLogs.isEmpty()}" class="text-sm text-gray-500">No agent activity yet.</p>
+            <ol th:unless="${agentLogs == null or agentLogs.isEmpty()}" class="relative border-l border-gray-200 ml-1.5 space-y-4">
+                <li th:each="log : ${agentLogs}" class="ml-4">
+                    <span class="absolute -left-[5px] mt-1.5 w-2 h-2 rounded-full bg-teal-600" aria-hidden="true"></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] px-2 py-0.5 rounded-full font-medium bg-teal-50 text-teal-700 border border-teal-200" th:text="${log.agentName}">VERIFIER</span>
+                        <span class="text-xs font-medium text-gray-700" th:text="${log.action}">APPROVED</span>
+                        <span class="text-[11px] text-gray-400" th:text="${#temporals.format(log.createdAt, 'dd MMM yyyy, HH:mm')}">date</span>
+                    </div>
+                    <p class="text-xs text-gray-600 mt-1 leading-relaxed" th:text="${log.summary}">summary</p>
+                </li>
+            </ol>
         </div>
 
     </main>
