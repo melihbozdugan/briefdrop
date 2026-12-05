@@ -74,12 +74,12 @@
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-3">
                     <div class="hidden sm:flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
-                        <a th:href="@{/?lang=en}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-en">EN</a>
-                        <a th:href="@{/?lang=tr}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-tr">TR</a>
+                        <a th:href="@{/?lang=en}" th:classappend="${currentLang == 'en' ? ' active' : ''}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-en">EN</a>
+                        <a th:href="@{/?lang=tr}" th:classappend="${currentLang == 'tr' ? ' active' : ''}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-tr">TR</a>
                     </div>
                     <div class="hidden sm:flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
-                        <a th:href="@{/?currency=USD}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-usd">$</a>
-                        <a th:href="@{/?currency=TRY}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-try">&#8378;</a>
+                        <a th:href="@{/?currency=USD}" th:classappend="${currency == 'USD' ? ' active' : ''}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-usd">$</a>
+                        <a th:href="@{/?currency=TRY}" th:classappend="${currency == 'TRY' ? ' active' : ''}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-try">&#8378;</a>
                     </div>
                     <button onclick="openModal('ltd')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer whitespace-nowrap" th:text="#{nav.cta}">Get Early Access</button>
                 </div>
@@ -348,17 +348,6 @@
         let selectedPlan = 'ltd';
         const pageCurrency = /*[[${currency}]]*/ 'USD';
         const pageCountry = /*[[${countryCode}]]*/ 'XX';
-
-        (function() {
-            var params = new URLSearchParams(window.location.search);
-            var lang = params.get('lang') || 'en';
-            var btn = document.getElementById('lang-' + lang);
-            if (btn) btn.classList.add('active');
-
-            var cur = params.get('currency') || pageCurrency;
-            var curBtn = document.getElementById('cur-' + cur.toLowerCase());
-            if (curBtn) curBtn.classList.add('active');
-        })();
 
         function trackEvent(action, plan) {
             if (typeof gtag === 'function') {

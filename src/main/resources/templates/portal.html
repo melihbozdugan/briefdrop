@@ -67,8 +67,10 @@
 
                 <div th:if="${field.fieldType == 'FILE'}">
                     <input type="file" th:name="${'file_' + field.id}"
+                           th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes}"
                            class="w-full text-sm text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 file:cursor-pointer cursor-pointer"
                            th:required="${field.required and !existingMap.containsKey(field.id)}">
+                    <p class="file-error hidden mt-2 text-xs text-red-400"></p>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
                          class="mt-2 text-xs text-green-400 flex items-center gap-2">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -106,5 +108,61 @@
         <p class="text-center text-gray-600 text-xs mt-6">Powered by <span class="text-indigo-400 font-medium">BriefDrop</span> &mdash; Secure content delivery.</p>
     </main>
 
+    <script>
+        (function () {
+            var inputs = document.querySelectorAll('input[type="file"]');
+            inputs.forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var container = input.parentNode;
+                    var errorEl = container ? container.querySelector('.file-error') : null;
+
+                    function showError(message) {
+                        input.value = '';
+                        if (errorEl) {
+                            errorEl.textContent = message;
+                            errorEl.classList.remove('hidden');
+                        }
+                    }
+
+                    function clearError() {
+                        if (errorEl) {
+                            errorEl.textContent = '';
+                            errorEl.classList.add('hidden');
+                        }
+                    }
+
+                    clearError();
+
+                    var files = input.files;
+                    if (!files || files.length === 0) {
+                        return;
+                    }
+
+                    var file = files[0];
+                    var fileName = file.name || '';
+                    var dot = fileName.lastIndexOf('.');
+                    var ext = dot >= 0 ? fileName.substring(dot).toLowerCase() : '';
+
+                    var allowedRaw = input.getAttribute('data-allowed-types') || '';
+                    var allowed = allowedRaw.split(',')
+                        .map(function (t) { return t.trim().toLowerCase(); })
+                        .filter(function (t) { return t.length > 0; })
+                        .map(function (t) { return t.charAt(0) === '.' ? t : '.' + t; });
+
+                    if (allowed.length > 0 && (ext === '' || allowed.indexOf(ext) === -1)) {
+                        showError('Unsupported file type. Allowed: ' + allowedRaw.trim());
+                        return;
+                    }
+
+                    var maxMbRaw = input.getAttribute('data-max-size-mb');
+                    var maxMb = parseInt(maxMbRaw, 10);
+                    if (!isNaN(maxMb) && maxMb > 0 && file.size > maxMb * 1024 * 1024) {
+                        showError('File is too large. Maximum size is ' + maxMb + ' MB.');
+                        return;
+                    }
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

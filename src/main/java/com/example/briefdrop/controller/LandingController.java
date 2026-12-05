@@ -4,9 +4,11 @@ import com.example.briefdrop.entity.WaitlistLead;
 import com.example.briefdrop.repository.WaitlistLeadRepository;
 import com.example.briefdrop.service.CountryResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,16 +29,31 @@ public class LandingController {
     }
 
     @GetMapping("/")
-    public String index(HttpServletRequest request, Model model,
+    public String index(HttpServletRequest request, HttpSession session, Model model,
                         @RequestParam(name = "currency", required = false) String overrideCurrency) {
         CountryResolver.CountryInfo info = countryResolver.resolve(request);
 
-        String currency = (overrideCurrency != null && !overrideCurrency.isBlank())
-                ? overrideCurrency.toUpperCase()
-                : info.currency();
+        String currency;
+        if (overrideCurrency != null && !overrideCurrency.isBlank()) {
+            String requested = overrideCurrency.toUpperCase();
+            if ("USD".equals(requested) || "TRY".equals(requested)) {
+                session.setAttribute("currency", requested);
+                currency = requested;
+            } else {
+                currency = info.currency();
+            }
+        } else {
+            Object sessionCurrency = session.getAttribute("currency");
+            currency = (sessionCurrency instanceof String s && !s.isBlank())
+                    ? s
+                    : info.currency();
+        }
+
+        String currentLang = "tr".equals(LocaleContextHolder.getLocale().getLanguage()) ? "tr" : "en";
 
         model.addAttribute("currency", currency);
         model.addAttribute("countryCode", info.countryCode());
+        model.addAttribute("currentLang", currentLang);
         model.addAttribute("pricing", buildPricing(currency));
 
         return "index";

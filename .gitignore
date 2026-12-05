@@ -48,3 +48,6 @@ logs/
 ### Environment ###
 .env
 .env.*
+
+### Uploads (client-uploaded content, never commit) ###
+uploads/

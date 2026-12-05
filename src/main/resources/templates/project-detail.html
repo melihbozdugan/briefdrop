@@ -42,10 +42,16 @@
                     <span class="text-xs text-gray-600" th:text="${#temporals.format(project.createdAt, 'dd MMM yyyy')}">Date</span>
                 </div>
             </div>
-            <a th:href="@{/app/projects/{id}/link(id=${project.id})}"
-               class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer">
-                Get Client Link
-            </a>
+            <div class="flex items-center gap-2">
+                <a th:href="@{/app/projects/{id}/link(id=${project.id})}"
+                   class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer">
+                    Get Client Link
+                </a>
+                <a th:href="@{/app/projects/{id}/edit(id=${project.id})}"
+                   class="bg-white/5 border border-white/10 hover:bg-white/10 text-white text-sm px-4 py-2 rounded-lg transition-colors cursor-pointer">
+                    Edit Project
+                </a>
+            </div>
         </div>
 
         <div class="space-y-3">
