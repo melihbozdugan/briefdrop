@@ -35,6 +35,7 @@ public class BriefPackagerAgent {
     private final AgentQueueService agentQueueService;
     private final AiClient aiClient;
     private final EmailService emailService;
+    private final NotificationService notificationService;
     private final String baseUrl;
 
     public BriefPackagerAgent(ProjectRepository projectRepository,
@@ -42,12 +43,14 @@ public class BriefPackagerAgent {
                               AgentQueueService agentQueueService,
                               AiClient aiClient,
                               EmailService emailService,
+                              NotificationService notificationService,
                               @Value("${briefdrop.base-url:http://localhost:8080}") String baseUrl) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.agentQueueService = agentQueueService;
         this.aiClient = aiClient;
         this.emailService = emailService;
+        this.notificationService = notificationService;
         this.baseUrl = baseUrl;
     }
 
@@ -99,6 +102,10 @@ public class BriefPackagerAgent {
         agentQueueService.log(project, null, "PACKAGER", "BRIEF_PACKAGED",
                 "Ajans için Executive Brief oluşturuldu"
                         + (allRequiredApproved ? " ve proje COMPLETED olarak işaretlendi." : "."));
+
+        notificationService.notify(project.getUser(), project, "BRIEF_READY", "Executive Brief ready",
+                "The Executive Brief for \"" + project.getName() + "\" is ready to review.",
+                "/app/projects/" + project.getId());
 
         String ownerEmail = project.getUser() == null ? null : project.getUser().getEmail();
         if (ownerEmail != null && !ownerEmail.isBlank()) {

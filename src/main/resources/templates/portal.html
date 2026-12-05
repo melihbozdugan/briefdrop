@@ -234,5 +234,39 @@
             });
         })();
     </script>
+
+    <script th:if="${pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
+        (function () {
+            var statusUrl = /*[[@{/portal/{token}/ai-status(token=${project.magicToken})}]]*/ '/portal/token/ai-status';
+            var initialPending = /*[[${pendingAiCount}]]*/ 0;
+            var isDirty = false;
+            var form = document.querySelector('main form');
+
+            if (form) {
+                ['input', 'change'].forEach(function (eventName) {
+                    form.addEventListener(eventName, function () {
+                        isDirty = true;
+                    }, true);
+                });
+            }
+
+            var timer = window.setInterval(function () {
+                if (isDirty) {
+                    return;
+                }
+                fetch(statusUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(function (response) {
+                        return response.ok ? response.json() : null;
+                    })
+                    .then(function (data) {
+                        if (data && typeof data.pendingCount === 'number' && data.pendingCount < initialPending) {
+                            window.clearInterval(timer);
+                            window.location.reload();
+                        }
+                    })
+                    .catch(function () { });
+            }, 5000);
+        })();
+    </script>
 </body>
 </html>

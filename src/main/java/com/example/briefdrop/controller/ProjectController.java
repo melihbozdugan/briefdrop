@@ -30,6 +30,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/app/projects")
@@ -289,9 +290,22 @@ public class ProjectController {
         List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
         model.addAttribute("project", project);
         model.addAttribute("files", files);
+        model.addAttribute("pendingAiCount", files.stream()
+            .filter(f -> "PENDING".equals(f.getAiStatus())).count());
         model.addAttribute("agentLogs", agentLogRepository.findByProjectIdOrderByCreatedAtDesc(project.getId()));
         model.addAttribute("user", user);
         return "project-detail";
+    }
+
+    @GetMapping("/{id}/ai-status")
+    @ResponseBody
+    public Map<String, Long> aiStatus(@PathVariable Long id,
+                                      @AuthenticationPrincipal UserDetails principal) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return Map.of("pendingCount",
+            uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
     }
 
     @GetMapping("/{id}/edit")

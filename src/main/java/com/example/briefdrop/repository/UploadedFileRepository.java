@@ -18,6 +18,8 @@ public interface UploadedFileRepository extends JpaRepository<UploadedFile, Long
 
     long countByProjectId(Long projectId);
 
+    long countByProjectIdAndAiStatus(Long projectId, String aiStatus);
+
     @Query("SELECT COALESCE(SUM(f.fileSize), 0) FROM UploadedFile f WHERE f.project.user.id = :userId")
     long sumFileSizeByUserId(@Param("userId") Long userId);
 }

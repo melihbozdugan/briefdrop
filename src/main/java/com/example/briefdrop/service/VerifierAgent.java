@@ -27,6 +27,7 @@ public class VerifierAgent {
     private final AiClient aiClient;
     private final EmailService emailService;
     private final AgentQueueService agentQueueService;
+    private final NotificationService notificationService;
     private final String baseUrl;
 
     public VerifierAgent(UploadedFileRepository uploadedFileRepository,
@@ -34,12 +35,14 @@ public class VerifierAgent {
                          AiClient aiClient,
                          EmailService emailService,
                          AgentQueueService agentQueueService,
+                         NotificationService notificationService,
                          @Value("${briefdrop.base-url:http://localhost:8080}") String baseUrl) {
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
         this.aiClient = aiClient;
         this.emailService = emailService;
         this.agentQueueService = agentQueueService;
+        this.notificationService = notificationService;
         this.baseUrl = baseUrl;
     }
 
@@ -86,6 +89,16 @@ public class VerifierAgent {
         uploadedFileRepository.save(file);
 
         agentQueueService.log(project, file, "VERIFIER", result.status(), result.feedback());
+
+        String fieldLabel = (field != null && field.getLabel() != null && !field.getLabel().isBlank())
+                ? field.getLabel().trim()
+                : "Submission";
+        String shortFeedback = (result.feedback() == null || result.feedback().isBlank())
+                ? fieldLabel + " was checked by AI."
+                : result.feedback().trim();
+        notificationService.notify(project.getUser(), project, result.status(),
+                truncate(fieldLabel + " — " + result.status(), 160),
+                shortFeedback, "/app/projects/" + project.getId());
 
         if ("NEEDS_FIX".equals(result.status())) {
             if (project.isAutoChaseEmail() && project.getClientEmail() != null
@@ -178,5 +191,12 @@ public class VerifierAgent {
         }
         return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\"", "&quot;");
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() > maxLength ? value.substring(0, maxLength) : value;
     }
 }

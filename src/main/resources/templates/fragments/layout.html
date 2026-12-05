@@ -162,10 +162,65 @@
                 </nav>
             </div>
 
-            <!-- Right: account + logout -->
+            <!-- Right: notifications + account + logout -->
             <div th:if="${user != null}" class="flex items-center gap-3 sm:gap-4 shrink-0">
                 <span class="hidden sm:inline truncate max-w-[220px] text-sm text-gray-500"
                       th:text="${user.email}">you@example.com</span>
+
+                <!-- Notification bell -->
+                <div class="relative" id="bd-notification">
+                    <button type="button" id="bd-notification-toggle"
+                            aria-haspopup="true" aria-expanded="false" aria-label="Notifications"
+                            class="relative inline-flex items-center justify-center p-2 rounded-md text-gray-600 hover:text-gray-900 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                              class="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold flex items-center justify-center"
+                              th:text="${unreadNotificationCount}">3</span>
+                    </button>
+
+                    <div id="bd-notification-menu"
+                         class="hidden absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bd-card z-50 overflow-hidden"
+                         role="menu" aria-label="Notifications">
+                        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-100">
+                            <span class="text-sm font-semibold text-gray-900">Notifications</span>
+                            <form th:if="${unreadNotificationCount != null and unreadNotificationCount > 0}"
+                                  th:action="@{/app/notifications/read-all}" method="post" class="inline">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                                <button type="submit"
+                                        class="text-xs font-medium text-teal-700 hover:text-teal-800 focus:outline-none focus-visible:underline cursor-pointer">
+                                    Mark all read
+                                </button>
+                            </form>
+                        </div>
+                        <div class="max-h-80 overflow-y-auto">
+                            <p th:if="${recentNotifications == null or recentNotifications.isEmpty()}"
+                               class="px-4 py-6 text-center text-sm text-gray-500">No notifications yet.</p>
+                            <form th:each="n : ${recentNotifications}"
+                                  th:action="@{/app/notifications/{id}/read(id=${n.id})}" method="post"
+                                  class="border-b border-gray-100 last:border-0">
+                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                                <button type="submit"
+                                        class="w-full text-left px-4 py-3 hover:bg-gray-50 transition-colors cursor-pointer"
+                                        th:classappend="${!n.read ? 'bg-teal-50/60' : ''}">
+                                    <div class="flex items-start gap-2">
+                                        <span class="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0"
+                                              th:classappend="${!n.read ? 'bg-teal-600' : 'bg-transparent'}"></span>
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-medium text-gray-900 truncate" th:text="${n.title}">Title</p>
+                                            <p class="text-xs text-gray-600 mt-0.5 leading-relaxed" th:text="${n.message}">Message</p>
+                                            <p class="text-[11px] text-gray-400 mt-1"
+                                               th:text="${#temporals.format(n.createdAt, 'dd MMM yyyy, HH:mm')}">time</p>
+                                        </div>
+                                    </div>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
                 <form th:action="@{/logout}" method="post" class="inline">
                     <button type="submit"
                             class="px-3 py-1.5 rounded-md text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer">
@@ -176,6 +231,51 @@
 
         </div>
     </div>
+
+    <script>
+        (function () {
+            var root = document.getElementById('bd-notification');
+            if (!root) {
+                return;
+            }
+            var toggle = document.getElementById('bd-notification-toggle');
+            var menu = document.getElementById('bd-notification-menu');
+            if (!toggle || !menu) {
+                return;
+            }
+
+            function closeMenu() {
+                menu.classList.add('hidden');
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+
+            function openMenu() {
+                menu.classList.remove('hidden');
+                toggle.setAttribute('aria-expanded', 'true');
+            }
+
+            toggle.addEventListener('click', function (event) {
+                event.stopPropagation();
+                if (menu.classList.contains('hidden')) {
+                    openMenu();
+                } else {
+                    closeMenu();
+                }
+            });
+
+            document.addEventListener('click', function (event) {
+                if (!root.contains(event.target)) {
+                    closeMenu();
+                }
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeMenu();
+                }
+            });
+        })();
+    </script>
 </header>
 
 </body>

@@ -4,7 +4,9 @@ import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
 import com.example.briefdrop.service.AgentQueueService;
+import com.example.briefdrop.service.NotificationService;
 import com.example.briefdrop.service.StorageService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -30,13 +32,16 @@ public class PortalController {
     private final UploadedFileRepository uploadedFileRepository;
     private final StorageService storageService;
     private final AgentQueueService agentQueueService;
+    private final NotificationService notificationService;
 
     public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
-                            StorageService storageService, AgentQueueService agentQueueService) {
+                            StorageService storageService, AgentQueueService agentQueueService,
+                            NotificationService notificationService) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
         this.agentQueueService = agentQueueService;
+        this.notificationService = notificationService;
     }
 
     @GetMapping("/{token}")
@@ -63,6 +68,8 @@ public class PortalController {
                 model.addAttribute("totalFields", totalFields);
                 model.addAttribute("completedFields", completedFields);
                 model.addAttribute("completionPct", completionPct);
+                model.addAttribute("pendingAiCount",
+                    uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
 
                 return "portal";
             })
@@ -77,6 +84,7 @@ public class PortalController {
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
 
         List<FormField> fields = project.getTemplate().getFields();
+        boolean submitted = false;
 
         for (FormField field : fields) {
             if ("FILE".equals(field.getFieldType())) {
@@ -120,6 +128,7 @@ public class PortalController {
                 resetAiState(uf);
                 UploadedFile savedFile = uploadedFileRepository.save(uf);
                 agentQueueService.enqueueVerifyFile(project, savedFile);
+                submitted = true;
             } else if ("TEXT".equals(field.getFieldType())
                     || "PASSWORD".equals(field.getFieldType())
                     || "URL".equals(field.getFieldType())
@@ -138,13 +147,32 @@ public class PortalController {
                     resetAiState(uf);
                     UploadedFile savedFile = uploadedFileRepository.save(uf);
                     agentQueueService.enqueueVerifyFile(project, savedFile);
+                    submitted = true;
                 }
             }
         }
 
         updateStatus(project, fields);
 
+        if (submitted) {
+            String client = (project.getClientName() != null && !project.getClientName().isBlank())
+                ? project.getClientName().trim()
+                : "Your client";
+            notificationService.notify(project.getUser(), project, "SUBMISSION", "New client submission",
+                client + " submitted content for \"" + project.getName() + "\".",
+                "/app/projects/" + project.getId());
+        }
+
         return "redirect:/portal/" + token + "?success";
+    }
+
+    @GetMapping("/{token}/ai-status")
+    @ResponseBody
+    public ResponseEntity<Map<String, Long>> aiStatus(@PathVariable String token) {
+        return projectRepository.findByMagicToken(token)
+            .map(project -> ResponseEntity.ok(Map.of("pendingCount",
+                uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"))))
+            .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     private void resetAiState(UploadedFile uf) {

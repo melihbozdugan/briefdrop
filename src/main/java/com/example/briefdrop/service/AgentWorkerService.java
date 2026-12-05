@@ -34,6 +34,7 @@ public class AgentWorkerService {
     private final VerifierAgent verifierAgent;
     private final ChaserAgent chaserAgent;
     private final BriefPackagerAgent briefPackagerAgent;
+    private final NotificationService notificationService;
 
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
@@ -42,13 +43,15 @@ public class AgentWorkerService {
                               AgentQueueService agentQueueService,
                               VerifierAgent verifierAgent,
                               ChaserAgent chaserAgent,
-                              BriefPackagerAgent briefPackagerAgent) {
+                              BriefPackagerAgent briefPackagerAgent,
+                              NotificationService notificationService) {
         this.agentJobRepository = agentJobRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.agentQueueService = agentQueueService;
         this.verifierAgent = verifierAgent;
         this.chaserAgent = chaserAgent;
         this.briefPackagerAgent = briefPackagerAgent;
+        this.notificationService = notificationService;
     }
 
     @Scheduled(fixedDelayString = "${briefdrop.agent.poll-ms:5000}")
@@ -125,6 +128,13 @@ public class AgentWorkerService {
         Project project = fresh.getProject() != null ? fresh.getProject() : job.getProject();
         agentQueueService.log(project, fresh, "VERIFIER", "ERROR",
                 "AI doğrulaması birden fazla denemede başarısız oldu. Manuel yeniden deneme gerekli.");
+
+        if (project != null) {
+            notificationService.notify(project.getUser(), project, "AI_ERROR", "AI verification failed",
+                    "AI verification failed for \"" + project.getName()
+                            + "\" after multiple attempts. You can retry manually.",
+                    "/app/projects/" + project.getId());
+        }
     }
 
     @PreDestroy
