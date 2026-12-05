@@ -18,6 +18,11 @@ public interface TemplateRepository extends JpaRepository<Template, Long> {
 
     List<Template> findByUserIdOrUserIsNull(Long userId);
 
+    List<Template> findByUserIsNullAndAdhocFalse();
+
+    @Query("SELECT t FROM Template t WHERE (t.user.id = :userId OR t.user IS NULL) AND t.adhoc = false")
+    List<Template> findAccessibleNonAdhoc(@Param("userId") Long userId);
+
     Optional<Template> findByIdAndUserId(Long id, Long userId);
 
     @Query("SELECT t FROM Template t WHERE t.id = :id AND (t.user.id = :userId OR t.user IS NULL)")

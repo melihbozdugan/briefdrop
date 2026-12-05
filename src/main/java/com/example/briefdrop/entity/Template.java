@@ -23,6 +23,9 @@ public class Template {
     @Column(name = "is_default", nullable = false)
     private boolean isDefault;
 
+    @Column(name = "is_adhoc", nullable = false)
+    private boolean adhoc = false;
+
     @OneToMany(mappedBy = "template", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<FormField> fields = new ArrayList<>();
@@ -48,6 +51,8 @@ public class Template {
     public void setName(String name) { this.name = name; }
     public boolean isDefault() { return isDefault; }
     public void setDefault(boolean isDefault) { this.isDefault = isDefault; }
+    public boolean isAdhoc() { return adhoc; }
+    public void setAdhoc(boolean adhoc) { this.adhoc = adhoc; }
     public List<FormField> getFields() { return fields; }
     public void setFields(List<FormField> fields) { this.fields = fields; }
     public Instant getCreatedAt() { return createdAt; }

@@ -41,6 +41,16 @@
                     <p class="text-xs text-gray-500 mt-1.5">Used for automated AI verification feedback and reminders</p>
                 </div>
 
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">
+                        Note for Client <span class="text-gray-400 font-normal">(optional)</span>
+                    </label>
+                    <textarea name="clientNote" rows="3" class="bd-input resize-y"
+                              placeholder="Add instructions, deadlines, or a welcome message for your client..."
+                              th:text="${project.clientNote}"></textarea>
+                    <p class="text-xs text-gray-500 mt-1.5">Shown to your client at the top of their portal.</p>
+                </div>
+
                 <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
                     <label class="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox" name="autoChaseEmail" value="true" th:checked="${project.autoChaseEmail}"

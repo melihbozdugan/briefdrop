@@ -28,6 +28,9 @@ public class Project {
     @Column(name = "client_email", length = 255)
     private String clientEmail;
 
+    @Column(name = "client_note", columnDefinition = "TEXT")
+    private String clientNote;
+
     @Column(name = "magic_token", nullable = false, unique = true, length = 64)
     private String magicToken;
 
@@ -72,6 +75,8 @@ public class Project {
     public void setClientName(String clientName) { this.clientName = clientName; }
     public String getClientEmail() { return clientEmail; }
     public void setClientEmail(String clientEmail) { this.clientEmail = clientEmail; }
+    public String getClientNote() { return clientNote; }
+    public void setClientNote(String clientNote) { this.clientNote = clientNote; }
     public String getMagicToken() { return magicToken; }
     public void setMagicToken(String magicToken) { this.magicToken = magicToken; }
     public String getStatus() { return status; }

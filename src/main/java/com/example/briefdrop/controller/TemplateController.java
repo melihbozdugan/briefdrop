@@ -35,7 +35,7 @@ public class TemplateController {
     @GetMapping
     public String list(@AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
-        List<Template> templates = templateRepository.findByUserIdOrUserIsNull(user.getId());
+        List<Template> templates = templateRepository.findAccessibleNonAdhoc(user.getId());
         model.addAttribute("templates", templates);
         model.addAttribute("user", user);
         return "templates";

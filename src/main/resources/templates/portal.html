@@ -70,6 +70,11 @@
             </div>
         </div>
 
+        <div th:if="${project.clientNote != null and !#strings.isEmpty(project.clientNote)}" class="bd-card p-4 sm:p-5 mb-6 border-teal-100 bg-teal-50/40">
+            <p class="text-sm font-semibold text-teal-800 mb-1">Note from the team</p>
+            <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed" th:text="${project.clientNote}">Note</p>
+        </div>
+
         <form method="post" th:action="@{/portal/{token}(token=${project.magicToken})}"
               enctype="multipart/form-data" class="space-y-4">
 

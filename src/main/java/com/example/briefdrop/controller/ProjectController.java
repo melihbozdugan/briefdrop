@@ -3,6 +3,7 @@ package com.example.briefdrop.controller;
 import com.example.briefdrop.entity.Plan;
 import com.example.briefdrop.entity.Project;
 import com.example.briefdrop.entity.Template;
+import com.example.briefdrop.entity.FormField;
 import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
@@ -85,19 +86,74 @@ public class ProjectController {
             redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
             return "redirect:/app/projects";
         }
-        List<Template> templates = templateRepository.findByUserIdOrUserIsNull(user.getId());
+        List<Template> templates = templateRepository.findAccessibleNonAdhoc(user.getId());
         model.addAttribute("templates", templates);
         model.addAttribute("user", user);
         return "project-form";
     }
 
     @PostMapping("/new")
+    public String customizeForm(@AuthenticationPrincipal UserDetails principal,
+                                @RequestParam String name,
+                                @RequestParam(required = false) String templateId,
+                                @RequestParam(required = false) String clientName,
+                                @RequestParam(required = false) String clientEmail,
+                                @RequestParam(required = false) String clientNote,
+                                @RequestParam(defaultValue = "false") boolean autoChaseEmail,
+                                Model model,
+                                RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+
+        if (!limitService.canCreateProject(user)) {
+            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
+            return "redirect:/app/projects";
+        }
+
+        List<FormField> fields = null;
+        if (templateId != null && !templateId.isBlank() && !"CUSTOM".equalsIgnoreCase(templateId)) {
+            Long selectedId;
+            try {
+                selectedId = Long.parseLong(templateId);
+            } catch (NumberFormatException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            Template template = templateRepository.findAccessibleById(selectedId, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            fields = template.getFields();
+        }
+        if (fields == null || fields.isEmpty()) {
+            fields = new java.util.ArrayList<>();
+            fields.add(newFormField("", "TEXT", "", "", null, 10, true));
+        }
+
+        model.addAttribute("name", name);
+        model.addAttribute("clientName", clientName);
+        model.addAttribute("clientEmail", clientEmail);
+        model.addAttribute("clientNote", clientNote);
+        model.addAttribute("autoChaseEmail", autoChaseEmail);
+        model.addAttribute("templateId", templateId);
+        model.addAttribute("fields", fields);
+        model.addAttribute("user", user);
+        return "project-customize";
+    }
+
+    @PostMapping("/create")
     public String create(@AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
-                         @RequestParam Long templateId,
                          @RequestParam(required = false) String clientName,
                          @RequestParam(required = false) String clientEmail,
+                         @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
+                         @RequestParam(required = false) String[] fieldLabel,
+                         @RequestParam(required = false) String[] fieldType,
+                         @RequestParam(required = false) String[] fieldDesc,
+                         @RequestParam(required = false) String[] fieldPlaceholder,
+                         @RequestParam(required = false) String[] fieldMaxSize,
+                         @RequestParam(required = false) String[] fieldFileTypes,
+                         @RequestParam(required = false) String[] fieldRequired,
+                         @RequestParam(defaultValue = "false") boolean saveAsTemplate,
+                         @RequestParam(required = false) String customTemplateName,
+                         Model model,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
@@ -106,9 +162,40 @@ public class ProjectController {
             return "redirect:/app/projects";
         }
 
-        Template template = templateRepository.findAccessibleById(templateId, user.getId())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        Plan plan = limitService.getUserPlan(user);
+        List<FormField> fields = buildFields(fieldLabel, fieldType, fieldDesc, fieldPlaceholder,
+            fieldMaxSize, fieldFileTypes, fieldRequired, null);
+
+        boolean hasValidField = fields.stream()
+            .anyMatch(f -> f.getLabel() != null && !f.getLabel().isBlank());
+        if (!hasValidField) {
+            if (fields.isEmpty()) {
+                fields.add(newFormField("", "TEXT", "", "", null, 10, true));
+            }
+            model.addAttribute("error", "Add at least one field with a label before creating the project.");
+            model.addAttribute("name", name);
+            model.addAttribute("clientName", clientName);
+            model.addAttribute("clientEmail", clientEmail);
+            model.addAttribute("clientNote", clientNote);
+            model.addAttribute("autoChaseEmail", autoChaseEmail);
+            model.addAttribute("fields", fields);
+            model.addAttribute("user", user);
+            return "project-customize";
+        }
+
+        Template template = new Template();
+        template.setUser(user);
+        template.setDefault(false);
+        template.setAdhoc(!saveAsTemplate);
+        String templateName = (saveAsTemplate && customTemplateName != null && !customTemplateName.isBlank())
+            ? customTemplateName.trim()
+            : name + " Checklist";
+        template.setName(templateName);
+
+        for (FormField field : fields) {
+            field.setTemplate(template);
+            template.getFields().add(field);
+        }
+        templateRepository.save(template);
 
         Project project = new Project();
         project.setUser(user);
@@ -120,15 +207,63 @@ public class ProjectController {
         if (clientEmail != null && !clientEmail.isBlank()) {
             project.setClientEmail(clientEmail.trim());
         }
+        project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
         project.setAutoChaseEmail(autoChaseEmail);
         projectRepository.save(project);
 
+        Plan plan = limitService.getUserPlan(user);
         if (plan.isHasReminders()) {
             reminderService.createReminder(project, 48);
         }
 
         redirect.addFlashAttribute("success", "Project created! Share the magic link with your client.");
-        return "redirect:/app/projects";
+        return "redirect:/app/projects/" + project.getId() + "/link";
+    }
+
+    private List<FormField> buildFields(String[] fieldLabel, String[] fieldType, String[] fieldDesc,
+                                        String[] fieldPlaceholder, String[] fieldMaxSize,
+                                        String[] fieldFileTypes, String[] fieldRequired,
+                                        Template template) {
+        List<FormField> fields = new java.util.ArrayList<>();
+        if (fieldLabel == null) {
+            return fields;
+        }
+        for (int i = 0; i < fieldLabel.length; i++) {
+            String label = fieldLabel[i] != null ? fieldLabel[i].trim() : "";
+            String type = fieldType != null && i < fieldType.length ? fieldType[i] : "TEXT";
+            String description = fieldDesc != null && i < fieldDesc.length ? fieldDesc[i] : "";
+            String placeholder = fieldPlaceholder != null && i < fieldPlaceholder.length ? fieldPlaceholder[i] : "";
+            String fileTypes = fieldFileTypes != null && i < fieldFileTypes.length ? fieldFileTypes[i] : null;
+            int maxSize = 10;
+            if (fieldMaxSize != null && i < fieldMaxSize.length && !fieldMaxSize[i].isBlank()) {
+                try {
+                    maxSize = Integer.parseInt(fieldMaxSize[i]);
+                } catch (NumberFormatException ignored) {
+                    maxSize = 10;
+                }
+            }
+            boolean required = fieldRequired == null || i >= fieldRequired.length
+                || Boolean.parseBoolean(fieldRequired[i]);
+            FormField field = newFormField(label, type, description, placeholder, fileTypes, maxSize, required);
+            field.setSortOrder(i);
+            field.setTemplate(template);
+            fields.add(field);
+        }
+        return fields;
+    }
+
+    private FormField newFormField(String label, String type, String description, String placeholder,
+                                   String fileTypes, int maxSize, boolean required) {
+        FormField field = new FormField();
+        field.setLabel(label);
+        field.setFieldType(type != null && !type.isBlank() ? type : "TEXT");
+        field.setDescription(description);
+        field.setPlaceholderText(placeholder);
+        field.setAllowedFileTypes(fileTypes);
+        field.setMaxFileSizeMb(maxSize);
+        field.setMaxCount(1);
+        field.setRequired(required);
+        return field;
     }
 
     @GetMapping("/{id}/link")
@@ -174,6 +309,7 @@ public class ProjectController {
                          @RequestParam String name,
                          @RequestParam(required = false) String clientName,
                          @RequestParam(required = false) String clientEmail,
+                         @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
@@ -182,6 +318,7 @@ public class ProjectController {
         project.setName(name);
         project.setClientName((clientName != null && !clientName.isBlank()) ? clientName.trim() : null);
         project.setClientEmail((clientEmail != null && !clientEmail.isBlank()) ? clientEmail.trim() : null);
+        project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
         project.setAutoChaseEmail(autoChaseEmail);
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
