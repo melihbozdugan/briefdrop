@@ -52,24 +52,21 @@
             </div>
         </div>
 
-        <!-- Completion progress (safe against empty field list / divide-by-zero) -->
-        <div th:with="total=${#lists.size(project.template.fields)},
-                       done=${#lists.size(project.template.fields.?[existingMap.containsKey(id)])},
-                       pct=${total == 0 ? 0 : (done * 100 / total)}"
-             class="bd-card p-4 sm:p-5 mb-6">
+        <!-- Completion progress (computed server-side in PortalController) -->
+        <div class="bd-card p-4 sm:p-5 mb-6">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-sm font-medium text-gray-700">Completion</span>
                 <span class="text-sm text-gray-500">
-                    <span class="font-semibold text-gray-900" th:text="${done}">0</span>
+                    <span class="font-semibold text-gray-900" th:text="${completedFields}">0</span>
                     <span>/</span>
-                    <span th:text="${total}">0</span>
+                    <span th:text="${totalFields}">0</span>
                     completed
                 </span>
             </div>
             <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden" role="progressbar"
-                 th:attr="aria-valuenow=${pct},aria-valuemin=0,aria-valuemax=100">
+                 th:attr="aria-valuenow=${completionPct},aria-valuemin=0,aria-valuemax=100">
                 <div class="h-full rounded-full bg-teal-700 transition-all"
-                     th:style="'width:' + ${pct} + '%'"></div>
+                     th:style="'width:' + ${completionPct} + '%'"></div>
             </div>
         </div>
 

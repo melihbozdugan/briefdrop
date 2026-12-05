@@ -52,6 +52,15 @@ public class PortalController {
                 model.addAttribute("fields", project.getTemplate().getFields());
                 model.addAttribute("existing", existing);
                 model.addAttribute("existingMap", existingMap);
+
+                int totalFields = project.getTemplate().getFields().size();
+                long completedFields = project.getTemplate().getFields().stream()
+                    .filter(f -> existingMap.containsKey(f.getId())).count();
+                int completionPct = totalFields == 0 ? 0 : (int) Math.round((completedFields * 100.0) / totalFields);
+                model.addAttribute("totalFields", totalFields);
+                model.addAttribute("completedFields", completedFields);
+                model.addAttribute("completionPct", completionPct);
+
                 return "portal";
             })
             .orElse("portal-invalid");
