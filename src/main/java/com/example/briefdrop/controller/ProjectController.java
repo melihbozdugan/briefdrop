@@ -73,12 +73,18 @@ public class ProjectController {
         List<Project> projects = projectRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         model.addAttribute("projects", projects);
         model.addAttribute("user", user);
+        model.addAttribute("canCreateProject", limitService.canCreateProject(user));
         return "projects";
     }
 
     @GetMapping("/new")
-    public String createForm(@AuthenticationPrincipal UserDetails principal, Model model) {
+    public String createForm(@AuthenticationPrincipal UserDetails principal, Model model,
+                             RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        if (!limitService.canCreateProject(user)) {
+            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
+            return "redirect:/app/projects";
+        }
         List<Template> templates = templateRepository.findByUserIdOrUserIsNull(user.getId());
         model.addAttribute("templates", templates);
         model.addAttribute("user", user);
@@ -96,7 +102,7 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
         if (!limitService.canCreateProject(user)) {
-            redirect.addFlashAttribute("error", "Project limit reached. Upgrade your plan to create more projects.");
+            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
             return "redirect:/app/projects";
         }
 

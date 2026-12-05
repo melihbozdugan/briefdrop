@@ -118,6 +118,12 @@
                 </p>
 
                 <div th:if="${field.fieldType == 'FILE'}">
+                    <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
+                         th:with="uf=${existingMap.get(field.id)}"
+                         class="mb-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-gray-700"
+                         th:text="${'Uploaded file: ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — select a new file below to replace'}">
+                        Uploaded file
+                    </div>
                     <input type="file" th:name="${'file_' + field.id}"
                            th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes}"
                            class="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-teal-700 file:text-white hover:file:bg-teal-800 file:cursor-pointer cursor-pointer rounded-md border border-gray-300 bg-white"
@@ -132,15 +138,23 @@
 
                 <div th:unless="${field.fieldType == 'FILE'}">
                     <input th:if="${field.fieldType == 'PASSWORD'}" type="password" th:name="${'text_' + field.id}"
+                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
                            class="bd-input">
                     <input th:if="${field.fieldType == 'URL'}" type="url" th:name="${'text_' + field.id}"
+                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText ?: 'https://...'}"
                            class="bd-input">
                     <input th:if="${field.fieldType == 'NUMBER'}" type="number" th:name="${'text_' + field.id}"
+                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
+                           class="bd-input">
+                    <input th:if="${field.fieldType == 'EMAIL'}" type="email" th:name="${'text_' + field.id}"
+                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
                            class="bd-input">
                     <textarea th:if="${field.fieldType == 'TEXT'}" th:name="${'text_' + field.id}" rows="4"
+                              th:text="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
                               th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
                               class="bd-input resize-y"></textarea>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"

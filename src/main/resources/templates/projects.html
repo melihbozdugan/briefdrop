@@ -12,10 +12,18 @@
                 <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Projects</h1>
                 <p class="text-sm text-gray-500 mt-1">Manage client content collection.</p>
             </div>
-            <a href="/app/projects/new" class="bd-btn-primary">
+            <a th:if="${canCreateProject}" href="/app/projects/new" class="bd-btn-primary">
                 + New Project
             </a>
+            <span th:unless="${canCreateProject}" class="text-sm text-amber-700">
+                Project limit reached &mdash;
+                <a href="/app/billing" class="underline font-medium">Upgrade</a>
+            </span>
         </div>
+
+        <div th:if="${error}"
+             class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+             th:text="${error}"></div>
 
         <div th:if="${success}"
              class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
@@ -23,7 +31,7 @@
 
         <div th:if="${#lists.isEmpty(projects)}" class="bd-card p-12 text-center">
             <p class="text-sm text-gray-500 mb-3">No projects yet. Create your first project to start collecting client content.</p>
-            <a href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm">Create Project</a>
+            <a th:if="${canCreateProject}" href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm">Create Project</a>
         </div>
 
         <div class="space-y-3">
