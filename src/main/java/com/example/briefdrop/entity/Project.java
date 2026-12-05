@@ -34,6 +34,12 @@ public class Project {
     @Column(nullable = false, length = 20)
     private String status = "PENDING";
 
+    @Column(name = "auto_chase_email", nullable = false)
+    private boolean autoChaseEmail = true;
+
+    @Column(name = "ai_brief_summary", columnDefinition = "TEXT")
+    private String aiBriefSummary;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -70,6 +76,10 @@ public class Project {
     public void setMagicToken(String magicToken) { this.magicToken = magicToken; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public boolean isAutoChaseEmail() { return autoChaseEmail; }
+    public void setAutoChaseEmail(boolean autoChaseEmail) { this.autoChaseEmail = autoChaseEmail; }
+    public String getAiBriefSummary() { return aiBriefSummary; }
+    public void setAiBriefSummary(String aiBriefSummary) { this.aiBriefSummary = aiBriefSummary; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
