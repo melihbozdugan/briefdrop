@@ -94,13 +94,21 @@
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Approved</span>
                             <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX'}"
+                            <span th:if="${uf.aiStatus == 'ERROR'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300">AI Error</span>
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
                             <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
                                   th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
                                   method="post" class="inline">
                                 <button type="submit"
                                         class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Send Fix Email</button>
+                            </form>
+                            <form th:if="${uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}"
+                                  th:action="@{/app/projects/{pid}/files/{fid}/retry-ai(pid=${project.id}, fid=${uf.id})}"
+                                  method="post" class="inline">
+                                <button type="submit"
+                                        class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Retry AI</button>
                             </form>
                         </div>
                         <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"
@@ -116,13 +124,21 @@
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Approved</span>
                             <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX'}"
+                            <span th:if="${uf.aiStatus == 'ERROR'}"
+                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300">AI Error</span>
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
                             <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
                                   th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
                                   method="post" class="inline">
                                 <button type="submit"
                                         class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Send Fix Email</button>
+                            </form>
+                            <form th:if="${uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}"
+                                  th:action="@{/app/projects/{pid}/files/{fid}/retry-ai(pid=${project.id}, fid=${uf.id})}"
+                                  method="post" class="inline">
+                                <button type="submit"
+                                        class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer">Retry AI</button>
                             </form>
                         </div>
                         <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"

@@ -101,6 +101,8 @@
                               class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking...</span>
                         <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
                               class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
+                        <span th:if="${uf.aiStatus == 'ERROR'}"
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200">Review Pending</span>
                     </div>
                     <div th:if="${uf.aiStatus == 'NEEDS_FIX'}"
                          class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 leading-relaxed"

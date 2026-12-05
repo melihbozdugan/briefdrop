@@ -6,6 +6,7 @@ import com.example.briefdrop.entity.Template;
 import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
+import com.example.briefdrop.service.AgentQueueService;
 import com.example.briefdrop.service.BriefPackagerAgent;
 import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
@@ -44,12 +45,14 @@ public class ProjectController {
     private final VerifierAgent verifierAgent;
     private final ChaserAgent chaserAgent;
     private final BriefPackagerAgent briefPackagerAgent;
+    private final AgentQueueService agentQueueService;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService, ReminderService reminderService,
                              UploadedFileRepository uploadedFileRepository, StorageService storageService,
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
-                             ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent) {
+                             ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
+                             AgentQueueService agentQueueService) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -61,6 +64,7 @@ public class ProjectController {
         this.verifierAgent = verifierAgent;
         this.chaserAgent = chaserAgent;
         this.briefPackagerAgent = briefPackagerAgent;
+        this.agentQueueService = agentQueueService;
     }
 
     @GetMapping
@@ -233,6 +237,33 @@ public class ProjectController {
         briefPackagerAgent.packageProject(project);
         redirect.addFlashAttribute("success", "AI Executive Brief generated.");
         return "redirect:/app/projects/" + id;
+    }
+
+    @PostMapping("/{projectId}/files/{fileId}/retry-ai")
+    public String retryAi(@PathVariable Long projectId,
+                          @PathVariable Long fileId,
+                          @AuthenticationPrincipal UserDetails principal,
+                          RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(projectId, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        UploadedFile file = uploadedFileRepository.findById(fileId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (file.getProject() == null || !projectId.equals(file.getProject().getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+
+        file.setAiStatus("PENDING");
+        file.setAiFeedback(null);
+        file.setVerifiedAt(null);
+        uploadedFileRepository.save(file);
+
+        agentQueueService.enqueueVerifyFile(project, file);
+
+        redirect.addFlashAttribute("success", "AI verification queued again.");
+        return "redirect:/app/projects/" + projectId;
     }
 
     @GetMapping("/{projectId}/files/{fileId}")
