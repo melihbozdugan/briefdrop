@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+  BriefDrop design system fragments (light, minimal B2B).
+
+  Usage from any page:
+
+    <html lang="en" xmlns:th="http://www.thymeleaf.org">
+    <head th:replace="~{fragments/layout :: head('Page Title')}"></head>
+    <body class="bg-[#FAFAF9] text-gray-900 antialiased">
+        <header th:replace="~{fragments/layout :: appNav('dashboard', ${user})}"></header>
+        <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+            <div class="bd-card p-6">...</div>
+        </main>
+    </body>
+    </html>
+
+  Palette: page #FAFAF9, cards #FFFFFF, primary #0F766E (teal-700).
+  No dark backgrounds, gradients, glassmorphism or glows.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<!-- head(title) -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title th:text="${title} + ' — BriefDrop'">BriefDrop</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        :root { color-scheme: light; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background-color: #FAFAF9;
+            color: #111827;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Card */
+        .bd-card {
+            background-color: #FFFFFF;
+            border: 1px solid rgb(229 231 235 / 0.9);
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        /* Inputs */
+        .bd-input {
+            display: block;
+            width: 100%;
+            background-color: #FFFFFF;
+            border: 1px solid #D1D5DB;
+            border-radius: 0.5rem;
+            padding: 0.625rem 0.875rem;
+            font-size: 0.875rem;
+            line-height: 1.25rem;
+            color: #111827;
+            transition: border-color 120ms ease, box-shadow 120ms ease;
+        }
+
+        .bd-input::placeholder { color: #9CA3AF; }
+
+        .bd-input:hover { border-color: #9CA3AF; }
+
+        .bd-input:focus {
+            outline: none;
+            border-color: #0F766E;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+        }
+
+        /* Buttons */
+        .bd-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background-color: #0F766E;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.25rem;
+            padding: 0.625rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 120ms ease;
+        }
+
+        .bd-btn-primary:hover { background-color: #115E59; }
+        .bd-btn-primary:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        .bd-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .bd-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background-color: #FFFFFF;
+            color: #374151;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.25rem;
+            padding: 0.625rem 1rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+
+        .bd-btn-secondary:hover { background-color: #F9FAFB; border-color: #9CA3AF; }
+        .bd-btn-secondary:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+    </style>
+</head>
+
+<body>
+
+<!-- brandMark: 28x28 geometric logo + wordmark -->
+<a th:fragment="brandMark" th:href="@{/app/dashboard}"
+   class="inline-flex items-center gap-2 select-none no-underline">
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none"
+         xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+        <rect width="28" height="28" rx="7" fill="#0F766E"/>
+        <!-- folder outline -->
+        <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z"
+              stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- drop inside the folder -->
+        <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z"
+              fill="#FFFFFF"/>
+    </svg>
+    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+</a>
+
+<!-- appNav(activePage, user) -->
+<header th:fragment="appNav(activePage, user)" class="bg-white border-b border-gray-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="h-14 flex items-center justify-between gap-6">
+
+            <!-- Left: brand -->
+            <div class="flex items-center gap-8 min-w-0">
+                <div th:replace="~{fragments/layout :: brandMark}"></div>
+
+                <!-- Center/left: primary navigation -->
+                <nav class="flex items-center gap-1" aria-label="Main">
+                    <a th:href="@{/app/dashboard}"
+                       class="px-3 py-1.5 rounded-md text-sm transition-colors"
+                       th:classappend="${activePage == 'dashboard' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}">Dashboard</a>
+                    <a th:href="@{/app/projects}"
+                       class="px-3 py-1.5 rounded-md text-sm transition-colors"
+                       th:classappend="${activePage == 'projects' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}">Projects</a>
+                    <a th:href="@{/app/templates}"
+                       class="px-3 py-1.5 rounded-md text-sm transition-colors"
+                       th:classappend="${activePage == 'templates' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}">Templates</a>
+                    <a th:href="@{/app/billing}"
+                       class="px-3 py-1.5 rounded-md text-sm transition-colors"
+                       th:classappend="${activePage == 'billing' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}">Billing</a>
+                </nav>
+            </div>
+
+            <!-- Right: account + logout -->
+            <div th:if="${user != null}" class="flex items-center gap-3 sm:gap-4 shrink-0">
+                <span class="hidden sm:inline truncate max-w-[220px] text-sm text-gray-500"
+                      th:text="${user.email}">you@example.com</span>
+                <form th:action="@{/logout}" method="post" class="inline">
+                    <button type="submit"
+                            class="px-3 py-1.5 rounded-md text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer">
+                        Log out
+                    </button>
+                </form>
+            </div>
+
+        </div>
+    </div>
+</header>
+
+</body>
+</html>

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="tr" class="scroll-smooth">
+<html lang="en" th:lang="${currentLang}" xmlns:th="http://www.thymeleaf.org" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="#{page.title}">BriefDrop — Effortless Client Content Collection</title>
-    <meta name="description" content="BriefDrop: The simplest way for web designers and agencies to collect client content. Send a link, get content.">
+    <title th:text="#{page.title}">BriefDrop | Client Content Collection</title>
+    <meta name="description" th:content="#{page.description}" content="Collect files, copy, and credentials from clients through one secure link.">
 
     <!-- Google Analytics 4 -->
     <script th:if="${@environment.getProperty('GA4_MEASUREMENT_ID') != null}" th:inline="javascript">
@@ -27,401 +27,473 @@
     </script>
     <!-- /Clarity -->
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-                    animation: {
-                        'float': 'float 6s ease-in-out infinite',
-                        'glow': 'glow 2s ease-in-out infinite alternate',
-                    },
-                    keyframes: {
-                        float: { '0%, 100%': { transform: 'translateY(0px)' }, '50%': { transform: 'translateY(-20px)' } },
-                        glow: { '0%': { boxShadow: '0 0 20px rgba(99, 102, 241, 0.3)' }, '100%': { boxShadow: '0 0 40px rgba(99, 102, 241, 0.6)' } },
-                    },
                 },
             },
         }
     </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
-        .glass-hover:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.12); }
-        .gradient-text { background: linear-gradient(135deg, #818cf8, #c084fc, #e879f9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
-        .hero-glow { background: radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.15) 0%, transparent 70%); }
-        .pricing-popular { background: linear-gradient(rgba(15, 23, 42, 1), rgba(15, 23, 42, 1)) padding-box, linear-gradient(135deg, #f59e0b, #ef4444) border-box; border: 1px solid transparent; }
-        .currency-btn { transition: all 0.15s ease; }
-        .currency-btn.active { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.4); }
-        .lang-btn { transition: all 0.15s ease; }
-        .lang-btn.active { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.4); }
+        :root { color-scheme: light; }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background-color: #FAFAF9;
+            color: #111827;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .bd-card {
+            background-color: #FFFFFF;
+            border: 1px solid rgb(229 231 235 / 0.9);
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .bd-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background-color: #0F766E;
+            color: #FFFFFF;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.25rem;
+            padding: 0.625rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 120ms ease;
+        }
+
+        .bd-btn-primary:hover { background-color: #115E59; }
+        .bd-btn-primary:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+
+        .bd-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background-color: #FFFFFF;
+            color: #374151;
+            font-size: 0.875rem;
+            font-weight: 600;
+            line-height: 1.25rem;
+            padding: 0.625rem 1rem;
+            border: 1px solid #D1D5DB;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 120ms ease, border-color 120ms ease;
+        }
+
+        .bd-btn-secondary:hover { background-color: #F9FAFB; border-color: #9CA3AF; }
+        .bd-btn-secondary:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+
+        summary::-webkit-details-marker { display: none; }
+        summary { list-style: none; }
     </style>
 </head>
-<body class="bg-[#030712] text-gray-100 font-sans antialiased">
+<body class="bg-[#FAFAF9] text-gray-900 font-sans antialiased">
+
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[60] focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-teal-700 focus:shadow-lg">
+        Skip to content
+    </a>
 
     <!-- Navbar -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-14 sm:h-16 gap-2">
-                <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                    <svg class="w-7 h-7 sm:w-8 sm:h-8" viewBox="0 0 32 32" fill="none">
-                        <rect width="32" height="32" rx="8" fill="url(#logo-grad)"/>
-                        <path d="M8 12l4-4 4 4M8 20l4 4 4-4" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                        <defs><linearGradient id="logo-grad" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
+            <div class="h-16 flex items-center justify-between gap-4">
+
+                <!-- Brand -->
+                <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none"
+                         xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                        <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                        <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z"
+                              stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z"
+                              fill="#FFFFFF"/>
                     </svg>
-                    <span class="text-lg sm:text-xl font-bold tracking-tight hidden xs:inline"><span class="gradient-text">Brief</span><span class="text-white">Drop</span></span>
-                </div>
-                <div class="flex items-center gap-1.5 sm:gap-3">
-                    <div class="hidden sm:flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
-                        <a th:href="@{/?lang=en}" th:classappend="${currentLang == 'en' ? ' active' : ''}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-en">EN</a>
-                        <a th:href="@{/?lang=tr}" th:classappend="${currentLang == 'tr' ? ' active' : ''}" class="lang-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="lang-tr">TR</a>
-                    </div>
-                    <div class="hidden sm:flex items-center gap-1 bg-white/5 rounded-lg p-0.5">
-                        <a th:href="@{/?currency=USD}" th:classappend="${currency == 'USD' ? ' active' : ''}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-usd">$</a>
-                        <a th:href="@{/?currency=TRY}" th:classappend="${currency == 'TRY' ? ' active' : ''}" class="currency-btn px-2 py-1 rounded-md text-xs font-semibold cursor-pointer text-gray-400 hover:text-white" id="cur-try">&#8378;</a>
-                    </div>
-                    <button onclick="openModal('ltd')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer whitespace-nowrap" th:text="#{nav.cta}">Get Early Access</button>
-                </div>
-            </div>
-        </div>
-    </nav>
+                    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                </a>
 
-    <!-- Hero -->
-    <section class="relative pt-28 sm:pt-40 pb-16 sm:pb-28 overflow-hidden">
-        <div class="absolute inset-0 hero-glow"></div>
-        <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl"></div>
-        <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <div class="inline-flex items-center gap-2 px-3 py-1 sm:px-4 sm:py-1.5 rounded-full glass text-xs sm:text-sm text-gray-300 mb-6 sm:mb-8">
-                <span class="relative flex h-2 w-2">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                </span>
-                <span th:text="#{hero.badge}">Early access now open</span>
-            </div>
-            <h1 class="text-3xl sm:text-5xl lg:text-7xl font-black tracking-tight leading-[1.1] sm:leading-[1.05] max-w-4xl mx-auto" th:utext="#{hero.headline}">Stop <br class="hidden sm:block"><span class="gradient-text">chasing clients</span> for content</h1>
-            <p class="mt-4 sm:mt-6 text-base sm:text-xl text-gray-400 max-w-2xl mx-auto leading-relaxed" th:utext="#{hero.subheadline}">Send your clients a single link with BriefDrop...</p>
-            <div class="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-                <button onclick="openModal('ltd')" class="w-full sm:w-auto bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-base sm:text-lg font-bold px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl transition-all duration-300 hover:shadow-2xl hover:shadow-indigo-500/30 active:scale-[0.98] cursor-pointer animate-glow" th:utext="#{hero.cta}">Join Early Access &mdash; Get 50% Off</button>
-                <a href="#pricing" class="w-full sm:w-auto text-gray-400 hover:text-white font-semibold px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl glass-hover transition-all duration-200 text-center" th:text="#{hero.pricing.link}">See Pricing</a>
-            </div>
-            <p class="mt-3 sm:mt-4 text-xs sm:text-sm text-gray-600" th:text="#{hero.disclaimer}">No credit card required. Join the waitlist, get notified early.</p>
-        </div>
-    </section>
+                <!-- Desktop navigation -->
+                <nav class="hidden md:flex items-center gap-1" aria-label="Main">
+                    <a th:href="@{/#how-it-works}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.howItWorks}">How it works</a>
+                    <a th:href="@{/#features}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.features}">Features</a>
+                    <a th:href="@{/#pricing}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.pricing}">Pricing</a>
+                </nav>
 
-    <!-- Problem / Solution -->
-    <section class="relative py-16 sm:py-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center">
-                <div>
-                    <span class="text-indigo-400 font-semibold text-xs sm:text-sm tracking-wide uppercase" th:text="#{problem.label}">The Problem</span>
-                    <h2 class="mt-2 sm:mt-3 text-2xl sm:text-4xl font-bold tracking-tight" th:text="#{problem.heading}">Emails, WhatsApp threads, lost files...</h2>
-                    <p class="mt-3 sm:mt-4 text-gray-400 text-base sm:text-lg leading-relaxed" th:text="#{problem.desc}">Every project, you spend days chasing clients for logos, copy, and images...</p>
-                    <ul class="mt-4 sm:mt-6 space-y-2.5 sm:space-y-3 text-sm sm:text-base text-gray-300">
-                        <li class="flex items-start gap-2.5 sm:gap-3"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-red-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg><span th:text="#{problem.item1}">47-message content chains lost in WhatsApp</span></li>
-                        <li class="flex items-start gap-2.5 sm:gap-3"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-red-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg><span th:text="#{problem.item2}">Clients saying "I'll send the logo tomorrow" then going silent for 2 weeks</span></li>
-                        <li class="flex items-start gap-2.5 sm:gap-3"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-red-400 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg><span th:text="#{problem.item3}">"final_version_real_v3.zip" attachments in email</span></li>
-                    </ul>
+                <!-- Desktop actions -->
+                <div class="hidden md:flex items-center gap-2 shrink-0">
+                    <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5" aria-label="Language">
+                        <a th:href="@{/?lang=en}"
+                           th:classappend="${currentLang == 'en' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
+                           class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">EN</a>
+                        <a th:href="@{/?lang=tr}"
+                           th:classappend="${currentLang == 'tr' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
+                           class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">TR</a>
+                    </div>
+                    <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5" aria-label="Currency">
+                        <a th:href="@{/?currency=USD}"
+                           th:classappend="${currency == 'USD' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
+                           class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">$</a>
+                        <a th:href="@{/?currency=TRY}"
+                           th:classappend="${currency == 'TRY' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
+                           class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">&#8378;</a>
+                    </div>
+                    <a th:href="@{/login}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.login}">Sign in</a>
+                    <a th:href="@{/register}" class="bd-btn-primary" th:text="#{nav.signup}">Start free</a>
                 </div>
-                <div class="relative mt-6 lg:mt-0">
-                    <div class="glass rounded-2xl p-4 sm:p-8">
-                        <div class="flex items-center gap-2 sm:gap-3 mb-4 sm:mb-6">
-                            <div class="flex gap-1.5"><div class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500/60"></div><div class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-yellow-500/60"></div><div class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-green-500/60"></div></div>
-                            <span class="text-xs sm:text-sm text-gray-500 ml-1 sm:ml-2" th:text="#{portal.url}">client.briefdrop.co/project-xyz</span>
-                        </div>
-                        <div class="space-y-3 sm:space-y-4">
-                            <div class="glass rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3">
-                                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-green-500/10 flex items-center justify-center shrink-0"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg></div>
-                                <div class="min-w-0"><p class="font-medium text-xs sm:text-sm" th:text="#{portal.item1}">Logo Upload</p><p class="text-[10px] sm:text-xs text-gray-500" th:text="#{portal.item1.desc}">PNG / SVG / JPG, max 10MB</p></div>
-                                <span class="ml-auto text-[10px] sm:text-xs text-green-400 font-medium shrink-0" th:text="#{portal.item1.status}">Completed</span>
+
+                <!-- Mobile menu -->
+                <div class="flex items-center gap-2 md:hidden">
+                    <a th:href="@{/register}" class="bd-btn-primary hidden sm:inline-flex text-xs px-3 py-2" th:text="#{nav.signup}">Start free</a>
+                    <details class="relative">
+                        <summary class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 cursor-pointer"
+                                 th:attr="aria-label=#{nav.menu}">
+                            <i class="ph ph-list text-xl" aria-hidden="true"></i>
+                        </summary>
+                        <div class="absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
+                            <nav class="flex flex-col" aria-label="Mobile">
+                                <a th:href="@{/#how-it-works}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.howItWorks}">How it works</a>
+                                <a th:href="@{/#features}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.features}">Features</a>
+                                <a th:href="@{/#pricing}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.pricing}">Pricing</a>
+                            </nav>
+                            <div class="my-3 border-t border-gray-200"></div>
+                            <div class="flex items-center justify-between gap-3 px-1">
+                                <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
+                                <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+                                    <a th:href="@{/?lang=en}" th:classappend="${currentLang == 'en' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500'}" class="rounded-md px-2 py-1 text-xs font-semibold">EN</a>
+                                    <a th:href="@{/?lang=tr}" th:classappend="${currentLang == 'tr' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500'}" class="rounded-md px-2 py-1 text-xs font-semibold">TR</a>
+                                </div>
                             </div>
-                            <div class="glass rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3">
-                                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg></div>
-                                <div class="min-w-0"><p class="font-medium text-xs sm:text-sm" th:text="#{portal.item2}">About Us Copy</p><p class="text-[10px] sm:text-xs text-gray-500" th:text="#{portal.item2.desc}">Min 200 words</p></div>
-                                <span class="ml-auto text-[10px] sm:text-xs text-yellow-400 font-medium shrink-0" th:text="#{portal.item2.status}">Pending</span>
+                            <div class="mt-3 flex items-center justify-between gap-3 px-1">
+                                <span class="text-xs font-medium text-gray-500" th:text="#{nav.currency}">Currency</span>
+                                <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+                                    <a th:href="@{/?currency=USD}" th:classappend="${currency == 'USD' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500'}" class="rounded-md px-2 py-1 text-xs font-semibold">$</a>
+                                    <a th:href="@{/?currency=TRY}" th:classappend="${currency == 'TRY' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500'}" class="rounded-md px-2 py-1 text-xs font-semibold">&#8378;</a>
+                                </div>
                             </div>
-                            <div class="glass rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3">
-                                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-purple-500/10 flex items-center justify-center shrink-0"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg></div>
-                                <div class="min-w-0"><p class="font-medium text-xs sm:text-sm" th:text="#{portal.item3}">Reference Images</p><p class="text-[10px] sm:text-xs text-gray-500" th:text="#{portal.item3.desc}">Up to 5 images</p></div>
-                                <span class="ml-auto text-[10px] sm:text-xs text-yellow-400 font-medium shrink-0" th:text="#{portal.item3.status}">Pending</span>
-                            </div>
-                            <div class="glass rounded-xl p-3 sm:p-4 flex items-center gap-2.5 sm:gap-3">
-                                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-500/10 flex items-center justify-center shrink-0"><svg class="w-4 h-4 sm:w-5 sm:h-5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg></div>
-                                <div class="min-w-0"><p class="font-medium text-xs sm:text-sm" th:text="#{portal.item4}">Hosting / Domain Credentials</p><p class="text-[10px] sm:text-xs text-gray-500" th:text="#{portal.item4.desc}">Encrypted & secure transfer</p></div>
-                                <span class="ml-auto text-[10px] sm:text-xs text-yellow-400 font-medium shrink-0" th:text="#{portal.item4.status}">Pending</span>
+                            <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
+                                <a th:href="@{/register}" class="bd-btn-primary w-full" th:text="#{nav.signup}">Start free</a>
+                                <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700" th:text="#{nav.login}">Sign in</a>
                             </div>
                         </div>
-                    </div>
-                    <div class="absolute -bottom-3 -right-2 sm:-bottom-4 sm:-right-4 glass rounded-xl px-3 py-2 sm:px-4 sm:py-3 flex items-center gap-1.5 sm:gap-2">
-                        <svg class="w-4 h-4 sm:w-5 sm:h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span class="text-xs sm:text-sm text-gray-300" th:text="#{portal.badge}">No password needed — magic link access</span>
-                    </div>
+                    </details>
                 </div>
+
             </div>
         </div>
-    </section>
+    </header>
 
-    <!-- Features -->
-    <section class="relative py-16 sm:py-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center mb-10 sm:mb-16">
-                <span class="text-purple-400 font-semibold text-xs sm:text-sm tracking-wide uppercase" th:text="#{features.label}">Features</span>
-                <h2 class="mt-2 sm:mt-3 text-2xl sm:text-4xl font-bold tracking-tight" th:text="#{features.heading}">You do the work, let BriefDrop handle the follow-up</h2>
-                <p class="mt-3 sm:mt-4 text-gray-400 text-sm sm:text-lg max-w-2xl mx-auto" th:text="#{features.subheading}">No need to pay hundreds for bloated CRMs. Everything you need is here.</p>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                <div class="glass rounded-2xl p-5 sm:p-6 hover:border-indigo-500/30 transition-all duration-300">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-indigo-500/10 flex items-center justify-center mb-3 sm:mb-4"><svg class="w-5 h-5 sm:w-6 sm:h-6 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg></div>
-                    <h3 class="font-bold text-base sm:text-lg mb-1.5 sm:mb-2" th:text="#{features.magic.title}">Magic Link</h3>
-                    <p class="text-gray-400 text-sm leading-relaxed" th:text="#{features.magic.desc}">Send your client a password-free, one-click link.</p>
-                </div>
-                <div class="glass rounded-2xl p-5 sm:p-6 hover:border-purple-500/30 transition-all duration-300">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-purple-500/10 flex items-center justify-center mb-3 sm:mb-4"><svg class="w-5 h-5 sm:w-6 sm:h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg></div>
-                    <h3 class="font-bold text-base sm:text-lg mb-1.5 sm:mb-2" th:text="#{features.template.title}">Template System</h3>
-                    <p class="text-gray-400 text-sm leading-relaxed" th:text="#{features.template.desc}">Create custom templates for each project type.</p>
-                </div>
-                <div class="glass rounded-2xl p-5 sm:p-6 hover:border-pink-500/30 transition-all duration-300">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-pink-500/10 flex items-center justify-center mb-3 sm:mb-4"><svg class="w-5 h-5 sm:w-6 sm:h-6 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg></div>
-                    <h3 class="font-bold text-base sm:text-lg mb-1.5 sm:mb-2" th:text="#{features.reminder.title}">Auto Reminders</h3>
-                    <p class="text-gray-400 text-sm leading-relaxed" th:text="#{features.reminder.desc}">Automated email/SMS reminders when clients forget.</p>
-                </div>
-                <div class="glass rounded-2xl p-5 sm:p-6 hover:border-green-500/30 transition-all duration-300">
-                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-green-500/10 flex items-center justify-center mb-3 sm:mb-4"><svg class="w-5 h-5 sm:w-6 sm:h-6 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
-                    <h3 class="font-bold text-base sm:text-lg mb-1.5 sm:mb-2" th:text="#{features.storage.title}">Secure Storage</h3>
-                    <p class="text-gray-400 text-sm leading-relaxed" th:text="#{features.storage.desc}">End-to-end encrypted. S3-powered infrastructure.</p>
-                </div>
-            </div>
-        </div>
-    </section>
+    <main id="main">
 
-    <!-- Pricing -->
-    <section id="pricing" class="relative py-16 sm:py-24">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="text-center mb-10 sm:mb-16">
-                <span class="text-amber-400 font-semibold text-xs sm:text-sm tracking-wide uppercase" th:text="#{pricing.label}">Pricing</span>
-                <h2 class="mt-2 sm:mt-3 text-2xl sm:text-4xl font-bold tracking-tight" th:utext="#{pricing.heading}"><span class="gradient-text">50% off</span> for early access</h2>
-                <p class="mt-3 sm:mt-4 text-gray-400 text-sm sm:text-lg max-w-2xl mx-auto" th:text="#{pricing.subheading}">Join the waitlist now and get your chosen plan at half price on launch day.</p>
-            </div>
+        <!-- Hero -->
+        <section class="relative overflow-hidden">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-24 pb-16 sm:pb-24">
+                <div class="grid lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-16 items-center">
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 max-w-5xl mx-auto">
-                <!-- Free -->
-                <div class="glass rounded-2xl sm:rounded-3xl p-6 sm:p-8 flex flex-col">
-                    <h3 class="text-lg sm:text-xl font-bold" th:text="#{pricing.free.name}">Free</h3>
-                    <div class="mt-2 sm:mt-3">
-                        <span class="text-3xl sm:text-4xl font-black" th:text="${pricing.free.price}">$0</span>
-                        <span class="text-gray-500 text-sm" th:text="${pricing.free.period}">/mo</span>
+                    <div class="max-w-xl">
+                        <p class="inline-flex items-center rounded-full border border-teal-100 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800" th:text="#{hero.badge}">
+                            Built for studios and freelancers
+                        </p>
+
+                        <h1 class="mt-6 text-4xl sm:text-5xl lg:text-[56px] font-semibold tracking-[-0.035em] leading-[1.06] text-gray-900">
+                            <span class="block" th:text="#{hero.headline.lead}">Client content,</span>
+                            <span class="block text-teal-700" th:text="#{hero.headline.accent}">without the chase.</span>
+                        </h1>
+
+                        <p class="mt-5 text-base sm:text-lg leading-relaxed text-gray-600 max-w-[34rem]" th:text="#{hero.subtext}">
+                            One link collects files, copy, and credentials. BriefDrop keeps every project moving without email chains.
+                        </p>
+
+                        <div class="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <a th:href="@{/register}" class="bd-btn-primary h-11 px-5 text-[15px]" th:text="#{hero.cta}">Start free</a>
+                            <a th:href="@{/#how-it-works}" class="bd-btn-secondary h-11 px-5 text-[15px]" th:text="#{hero.secondary}">See how it works</a>
+                        </div>
                     </div>
-                    <p class="mt-1.5 sm:mt-2 text-xs sm:text-sm text-gray-400" th:text="#{pricing.free.desc}">For freelancers just starting out</p>
-                    <ul class="mt-6 sm:mt-8 space-y-2.5 sm:space-y-3 text-sm text-gray-300 flex-1">
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.free.item1}">1 active project</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.free.item2}">100 MB storage</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.free.item3}">Magic link upload portal</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-yellow-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span th:utext="#{pricing.free.item4}">Powered by BriefDrop badge</span></li>
-                    </ul>
-                    <button onclick="openModal('free')" class="mt-6 sm:mt-8 w-full py-3 rounded-xl border border-white/10 hover:border-white/20 text-white font-semibold text-sm sm:text-base transition-all duration-200 hover:bg-white/5 cursor-pointer" th:text="#{pricing.free.cta}">Get Started</button>
-                </div>
 
-                <!-- Pro -->
-                <div class="glass rounded-2xl sm:rounded-3xl p-6 sm:p-8 flex flex-col">
-                    <h3 class="text-lg sm:text-xl font-bold" th:text="#{pricing.pro.name}">Pro</h3>
-                    <div class="mt-2 sm:mt-3">
-                        <span class="text-3xl sm:text-4xl font-black" th:text="${pricing.pro.price}">$9</span>
-                        <span class="text-gray-500 text-sm" th:text="${pricing.pro.period}">/mo</span>
-                    </div>
-                    <p class="mt-1.5 sm:mt-2 text-xs sm:text-sm text-gray-400" th:text="#{pricing.pro.desc}">For professional freelancers</p>
-                    <ul class="mt-6 sm:mt-8 space-y-2.5 sm:space-y-3 text-sm text-gray-300 flex-1">
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.pro.item1}">10 active projects</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.pro.item2}">Unlimited automated reminders</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.pro.item3}">White-label customization</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.pro.item4}">Email & SMS reminders</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.pro.item5}">Priority support</span></li>
-                    </ul>
-                    <button onclick="openModal('pro')" class="mt-6 sm:mt-8 w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-semibold text-sm sm:text-base transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer" th:text="#{pricing.pro.cta}">Get Started</button>
-                </div>
+                    <!-- Product preview -->
+                    <div class="w-full max-w-[520px] lg:justify-self-end">
+                        <div class="bd-card overflow-hidden">
+                            <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white">
+                                        <i class="ph ph-folder-simple text-lg" aria-hidden="true"></i>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-gray-900" th:text="#{preview.project}">Website refresh</p>
+                                        <p class="truncate text-xs text-gray-500" th:text="#{preview.title}">Client portal</p>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-700" th:text="#{preview.progress}">3 of 6 items ready</span>
+                            </div>
 
-                <!-- LTD -->
-                <div class="relative pricing-popular rounded-2xl sm:rounded-3xl p-6 sm:p-8 flex flex-col">
-                    <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-500 to-orange-500 text-black text-[10px] sm:text-xs font-bold px-3 sm:px-4 py-1 sm:py-1.5 rounded-full whitespace-nowrap" th:text="#{pricing.ltd.badge}">Most Popular</div>
-                    <h3 class="text-lg sm:text-xl font-bold" th:text="#{pricing.ltd.name}">Lifetime Deal</h3>
-                    <div class="mt-2 sm:mt-3">
-                        <span class="text-3xl sm:text-4xl font-black" th:text="${pricing.ltd.price}">$49</span>
-                        <span class="text-gray-500 text-sm" th:text="' / ' + ${pricing.ltd.period}"> / one-time</span>
+                            <div class="p-5">
+                                <div class="space-y-2.5">
+
+                                    <!-- Approved -->
+                                    <div class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white px-3.5 py-3">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-50 text-gray-500">
+                                            <i class="ph ph-image text-base" aria-hidden="true"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <p class="text-sm font-medium text-gray-900" th:text="#{preview.logo}">Logo</p>
+                                                <span class="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700" th:text="#{preview.logo.status}">Approved</span>
+                                            </div>
+                                            <p class="mt-0.5 truncate text-xs text-gray-500" th:text="#{preview.logo.file}">logo-primary.svg</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Format warning -->
+                                    <div class="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white text-amber-600">
+                                            <i class="ph ph-file-text text-base" aria-hidden="true"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <p class="text-sm font-medium text-gray-900" th:text="#{preview.tax}">Tax certificate</p>
+                                                <span class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800" th:text="#{preview.tax.status}">Needs PDF</span>
+                                            </div>
+                                            <p class="mt-0.5 truncate text-xs text-gray-600" th:text="#{preview.tax.file}">tax-certificate.jpg</p>
+                                            <p class="mt-1 text-[11px] leading-relaxed text-amber-800" th:text="#{preview.tax.hint}">Upload the original PDF. JPG files are not accepted.</p>
+                                        </div>
+                                    </div>
+
+                                    <!-- Awaiting client -->
+                                    <div class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white px-3.5 py-3">
+                                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-50 text-gray-500">
+                                            <i class="ph ph-text-align-left text-base" aria-hidden="true"></i>
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <p class="text-sm font-medium text-gray-900" th:text="#{preview.about}">About us</p>
+                                                <span class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600" th:text="#{preview.about.status}">Awaiting client</span>
+                                            </div>
+                                            <p class="mt-0.5 text-xs text-gray-500" th:text="#{preview.about.hint}">0 of 200 words</p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- AI check -->
+                                <div class="mt-4 rounded-lg border border-teal-100 bg-teal-50/60 p-3.5">
+                                    <div class="flex items-center gap-2 text-xs font-semibold text-teal-800">
+                                        <i class="ph ph-sparkle text-sm" aria-hidden="true"></i>
+                                        <span th:text="#{preview.ai}">AI check</span>
+                                    </div>
+                                    <div class="mt-2.5 space-y-2">
+                                        <div class="flex items-start gap-2">
+                                            <i class="ph ph-check-circle mt-0.5 text-sm text-teal-700" aria-hidden="true"></i>
+                                            <p class="text-xs leading-relaxed text-teal-900" th:text="#{preview.ai.item1}">Brand name and logo match.</p>
+                                        </div>
+                                        <div class="flex items-start gap-2">
+                                            <i class="ph ph-warning-circle mt-0.5 text-sm text-amber-600" aria-hidden="true"></i>
+                                            <p class="text-xs leading-relaxed text-amber-900" th:text="#{preview.ai.item2}">1 document needs a new format.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2 border-t border-gray-100 px-5 py-3 text-xs text-gray-500">
+                                <i class="ph ph-lock-key text-sm text-gray-400" aria-hidden="true"></i>
+                                <span th:text="#{preview.secure}">Secure link. No client account required.</span>
+                            </div>
+                        </div>
                     </div>
-                    <p class="mt-1.5 sm:mt-2 text-xs sm:text-sm text-gray-400" th:text="#{pricing.ltd.desc}">Exclusive early access offer</p>
-                    <ul class="mt-6 sm:mt-8 space-y-2.5 sm:space-y-3 text-sm text-gray-300 flex-1">
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:utext="#{pricing.ltd.item1}"><strong>Unlimited</strong> projects</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.ltd.item2}">50 GB storage</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.ltd.item3}">Custom domain (CNAME)</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{pricing.ltd.item4}">All Pro features included</span></li>
-                        <li class="flex items-center gap-2 sm:gap-2.5"><svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:utext="#{pricing.ltd.item5}"><strong>Lifetime</strong> access</span></li>
-                    </ul>
-                    <button onclick="openModal('ltd')" class="mt-6 sm:mt-8 w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-sm sm:text-base transition-all duration-200 hover:shadow-lg hover:shadow-amber-500/25 cursor-pointer" th:text="#{pricing.ltd.cta}">Claim the Deal</button>
+
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- CTA -->
-    <section class="relative py-16 sm:py-24">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-            <div class="glass rounded-2xl sm:rounded-3xl p-8 sm:p-14">
-                <h2 class="text-2xl sm:text-4xl font-bold tracking-tight" th:text="#{cta.heading}">Stop chasing content today</h2>
-                <p class="mt-3 sm:mt-4 text-gray-400 text-sm sm:text-lg max-w-xl mx-auto" th:text="#{cta.subtext}">Join the early access waitlist and be among the first to use BriefDrop at 50% off.</p>
-                <button onclick="openModal('ltd')" class="mt-6 sm:mt-8 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-base sm:text-lg font-bold px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl transition-all duration-300 hover:shadow-2xl hover:shadow-indigo-500/30 active:scale-[0.98] cursor-pointer" th:text="#{cta.button}">Join Early Access</button>
+        <!-- How it works -->
+        <section id="how-it-works" class="border-y border-gray-200 bg-white">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+                <div class="max-w-2xl">
+                    <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{how.heading}">From brief to files in three steps.</h2>
+                    <p class="mt-3 text-base leading-relaxed text-gray-600" th:text="#{how.subtext}">Set up the brief once. BriefDrop handles the link, the reminders, and the final handoff.</p>
+                </div>
+
+                <div class="mt-10 grid grid-cols-1 md:grid-cols-3 border-t border-gray-200">
+                    <div class="py-6 md:pr-8 md:border-r border-gray-200">
+                        <span class="text-xs font-semibold text-teal-700">01</span>
+                        <h3 class="mt-3 text-base font-semibold text-gray-900" th:text="#{how.step1.title}">Create the brief</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{how.step1.desc}">Choose a template or start from scratch. Add the files, copy, and credentials you need.</p>
+                    </div>
+                    <div class="py-6 border-t border-gray-200 md:border-t-0 md:px-8 md:border-r">
+                        <span class="text-xs font-semibold text-teal-700">02</span>
+                        <h3 class="mt-3 text-base font-semibold text-gray-900" th:text="#{how.step2.title}">Share one link</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{how.step2.desc}">Send your client a secure portal link. No account, password, or onboarding call.</p>
+                    </div>
+                    <div class="py-6 border-t border-gray-200 md:border-t-0 md:pl-8">
+                        <span class="text-xs font-semibold text-teal-700">03</span>
+                        <h3 class="mt-3 text-base font-semibold text-gray-900" th:text="#{how.step3.title}">Review and approve</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{how.step3.desc}">See what arrived, spot missing files, and download everything in one place.</p>
+                    </div>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
+
+        <!-- Features -->
+        <section id="features" class="py-16 sm:py-24">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6">
+                <div class="max-w-2xl">
+                    <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{features.heading}">Everything between brief and delivery.</h2>
+                    <p class="mt-3 text-base leading-relaxed text-gray-600" th:text="#{features.subtext}">Purpose-built for client work, without the extra CRM.</p>
+                </div>
+
+                <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bd-card p-5">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <i class="ph ph-link text-xl" aria-hidden="true"></i>
+                        </div>
+                        <h3 class="mt-4 text-sm font-semibold text-gray-900" th:text="#{features.magic.title}">One secure link</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{features.magic.desc}">No accounts, no passwords, no onboarding. Clients open the link and upload.</p>
+                    </div>
+                    <div class="bd-card p-5">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <i class="ph ph-stack text-xl" aria-hidden="true"></i>
+                        </div>
+                        <h3 class="mt-4 text-sm font-semibold text-gray-900" th:text="#{features.template.title}">Reusable briefs</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{features.template.desc}">Build a template once for websites, branding, or retainers, then reuse it.</p>
+                    </div>
+                    <div class="bd-card p-5">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <i class="ph ph-bell-ringing text-xl" aria-hidden="true"></i>
+                        </div>
+                        <h3 class="mt-4 text-sm font-semibold text-gray-900" th:text="#{features.reminder.title}">Automatic reminders</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{features.reminder.desc}">Polite follow-ups go out on schedule until every item is in.</p>
+                    </div>
+                    <div class="bd-card p-5">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <i class="ph ph-shield-check text-xl" aria-hidden="true"></i>
+                        </div>
+                        <h3 class="mt-4 text-sm font-semibold text-gray-900" th:text="#{features.storage.title}">Secure by default</h3>
+                        <p class="mt-2 text-sm leading-relaxed text-gray-600" th:text="#{features.storage.desc}">Files and credentials are stored with encrypted transport and access controls.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pricing -->
+        <section id="pricing" class="border-y border-gray-200 bg-white py-16 sm:py-24">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6">
+                <div class="max-w-2xl">
+                    <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{pricing.heading}">Pricing that fits the work.</h2>
+                    <p class="mt-3 text-base leading-relaxed text-gray-600" th:text="#{pricing.subheading}">Start free. Upgrade when the projects keep coming.</p>
+                </div>
+
+                <div class="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-5xl">
+
+                    <!-- Free -->
+                    <div class="bd-card flex flex-col p-6">
+                        <h3 class="text-base font-semibold text-gray-900" th:text="#{pricing.free.name}">Free</h3>
+                        <p class="mt-1 text-sm text-gray-500" th:text="#{pricing.free.desc}">For the first client project</p>
+                        <div class="mt-5 flex items-baseline gap-1">
+                            <span class="text-4xl font-semibold tracking-[-0.04em] text-gray-900" th:text="${pricing.free.price}">$0</span>
+                            <span class="text-sm text-gray-500" th:text="${pricing.free.period}">/mo</span>
+                        </div>
+                        <ul class="mt-6 space-y-3 text-sm text-gray-600 flex-1">
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.free.item1}">1 active project</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.free.item2}">100 MB storage</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.free.item3}">Secure client portal</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.free.item4}">BriefDrop badge</span></li>
+                        </ul>
+                        <a th:href="@{/register}" class="bd-btn-secondary mt-8 w-full" th:text="#{pricing.free.cta}">Start free</a>
+                    </div>
+
+                    <!-- Pro -->
+                    <div class="relative flex flex-col rounded-xl border border-teal-600 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+                        <span class="absolute -top-3 left-6 rounded-full bg-teal-700 px-2.5 py-1 text-[11px] font-semibold text-white" th:text="#{pricing.pro.badge}">Most popular</span>
+                        <h3 class="text-base font-semibold text-gray-900" th:text="#{pricing.pro.name}">Pro</h3>
+                        <p class="mt-1 text-sm text-gray-500" th:text="#{pricing.pro.desc}">For freelancers with steady work</p>
+                        <div class="mt-5 flex items-baseline gap-1">
+                            <span class="text-4xl font-semibold tracking-[-0.04em] text-gray-900" th:text="${pricing.pro.price}">$9</span>
+                            <span class="text-sm text-gray-500" th:text="${pricing.pro.period}">/mo</span>
+                        </div>
+                        <ul class="mt-6 space-y-3 text-sm text-gray-600 flex-1">
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.pro.item1}">10 active projects</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.pro.item2}">Automatic reminders</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.pro.item3}">Custom branding</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.pro.item4}">Priority support</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.pro.item5}">Email reminders</span></li>
+                        </ul>
+                        <a th:href="@{/register}" class="bd-btn-primary mt-8 w-full" th:text="#{pricing.pro.cta}">Start free</a>
+                    </div>
+
+                    <!-- Lifetime -->
+                    <div class="bd-card flex flex-col p-6">
+                        <h3 class="text-base font-semibold text-gray-900" th:text="#{pricing.ltd.name}">Lifetime</h3>
+                        <p class="mt-1 text-sm text-gray-500" th:text="#{pricing.ltd.desc}">Pay once, use it for good</p>
+                        <div class="mt-5 flex items-baseline gap-1">
+                            <span class="text-4xl font-semibold tracking-[-0.04em] text-gray-900" th:text="${pricing.ltd.price}">$49</span>
+                            <span class="text-sm text-gray-500" th:text="${pricing.ltd.period}">one-time</span>
+                        </div>
+                        <ul class="mt-6 space-y-3 text-sm text-gray-600 flex-1">
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.ltd.item1}">Unlimited projects</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.ltd.item2}">50 GB storage</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.ltd.item3}">Custom domain</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.ltd.item4}">All Pro features</span></li>
+                            <li class="flex items-start gap-2.5"><i class="ph ph-check mt-0.5 text-sm text-teal-700" aria-hidden="true"></i><span th:text="#{pricing.ltd.item5}">Lifetime access</span></li>
+                        </ul>
+                        <a th:href="@{/register}" class="bd-btn-secondary mt-8 w-full" th:text="#{pricing.ltd.cta}">Start free</a>
+                    </div>
+                </div>
+
+                <p class="mt-6 text-xs text-gray-500" th:text="#{pricing.note}">Billed monthly. Cancel anytime.</p>
+            </div>
+        </section>
+
+        <!-- Closing CTA -->
+        <section class="py-16 sm:py-20">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6">
+                <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="max-w-xl">
+                        <h2 class="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{cta.heading}">Stop chasing. Start shipping.</h2>
+                        <p class="mt-3 text-base leading-relaxed text-gray-600" th:text="#{cta.subtext}">Give every client one clear place to send what you need.</p>
+                    </div>
+                    <a th:href="@{/register}" class="bd-btn-primary h-11 px-5 text-[15px] shrink-0" th:text="#{cta.button}">Start free</a>
+                </div>
+            </div>
+        </section>
+
+    </main>
 
     <!-- Footer -->
-    <footer class="border-t border-white/5 py-8 sm:py-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
-            <div class="flex items-center gap-2">
-                <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 32 32" fill="none">
-                    <rect width="32" height="32" rx="8" fill="url(#logo-grad-small)"/>
-                    <path d="M8 12l4-4 4 4M8 20l4 4 4-4" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    <defs><linearGradient id="logo-grad-small" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs>
-                </svg>
-                <span class="text-xs sm:text-sm text-gray-500" th:text="#{footer.copyright}">&copy; 2026 BriefDrop. All rights reserved.</span>
-            </div>
-            <div class="flex gap-4 sm:gap-6 text-xs sm:text-sm text-gray-600">
-                <a href="#" class="hover:text-gray-400 transition-colors" th:text="#{footer.privacy}">Privacy</a>
-                <a href="#" class="hover:text-gray-400 transition-colors" th:text="#{footer.terms}">Terms</a>
-                <a href="#" class="hover:text-gray-400 transition-colors" th:text="#{footer.contact}">Contact</a>
+    <footer class="border-t border-gray-200 bg-white">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+            <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3">
+                    <a th:href="@{/}" class="inline-flex items-center gap-2 select-none" aria-label="BriefDrop home">
+                        <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                            <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                            <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                            <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z" fill="#FFFFFF"/>
+                        </svg>
+                        <span class="text-sm font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                    </a>
+                    <span class="hidden sm:inline text-xs text-gray-500" th:text="#{footer.tagline}">The calm way to collect client content.</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
+                    <span th:text="#{footer.copyright}">&copy; 2026 BriefDrop. All rights reserved.</span>
+                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.privacy}">Privacy</a>
+                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.terms}">Terms</a>
+                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.contact}">Contact</a>
+                </div>
             </div>
         </div>
     </footer>
 
-    <!-- Waitlist Modal -->
-    <div id="waitlist-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeModal()"></div>
-        <div class="relative glass rounded-2xl sm:rounded-3xl p-6 sm:p-10 max-w-md w-full shadow-2xl border-white/10">
-            <button onclick="closeModal()" class="absolute top-3 right-3 sm:top-4 sm:right-4 text-gray-500 hover:text-white transition-colors cursor-pointer">
-                <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-
-            <div id="modal-form">
-                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mx-auto mb-4 sm:mb-5">
-                    <svg class="w-6 h-6 sm:w-7 sm:h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                </div>
-                <h3 class="text-xl sm:text-2xl font-bold text-center" th:text="#{modal.title}">Almost there!</h3>
-                <p class="mt-2 sm:mt-3 text-gray-400 text-center text-xs sm:text-sm leading-relaxed" th:utext="#{modal.body}">Due to overwhelming demand...</p>
-                <form id="waitlist-form" class="mt-5 sm:mt-6 space-y-3 sm:space-y-4" onsubmit="handleSubmit(event)">
-                    <input type="hidden" id="selected-plan" name="plan" value="ltd">
-                    <input type="hidden" id="form-currency" name="currency" th:value="${currency}">
-                    <input type="hidden" id="form-country" name="countryCode" th:value="${countryCode}">
-                    <div>
-                        <label for="email" class="block text-sm font-medium text-gray-300 mb-1.5" th:text="#{modal.email.label}">Your email address</label>
-                        <input type="email" id="email" name="email" required
-                               class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm sm:text-base"
-                               th:placeholder="#{modal.email.placeholder}" placeholder="you@example.com">
-                    </div>
-                    <div class="text-[10px] sm:text-xs text-gray-600 text-center" th:text="#{modal.disclaimer}">No spam, launch notification only.</div>
-                    <button type="submit"
-                            class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold py-3 sm:py-3.5 rounded-xl transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer flex items-center justify-center gap-2 text-sm sm:text-base">
-                        <span id="submit-text" th:text="#{modal.submit}">Join Waitlist</span>
-                        <svg id="submit-spinner" class="hidden w-4 h-4 sm:w-5 sm:h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>
-                            <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="3" class="opacity-75"/>
-                        </svg>
-                    </button>
-                </form>
-            </div>
-
-            <div id="modal-success" class="hidden text-center py-4 sm:py-6">
-                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-green-500/10 flex items-center justify-center mx-auto mb-4 sm:mb-5">
-                    <svg class="w-7 h-7 sm:w-8 sm:h-8 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
-                <h3 class="text-xl sm:text-2xl font-bold" th:text="#{modal.success.title}">You're on the list!</h3>
-                <p class="mt-2 sm:mt-3 text-gray-400 text-sm" id="success-message"></p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Hidden locale strings -->
-    <div id="locale-strings" class="hidden"
-        data-submitting="#{modal.submitting}"
-        data-submit-text="#{modal.submit}"
-        data-error="#{modal.error}"></div>
-
-    <script th:inline="javascript">
-        let selectedPlan = 'ltd';
-        const pageCurrency = /*[[${currency}]]*/ 'USD';
-        const pageCountry = /*[[${countryCode}]]*/ 'XX';
-
-        function trackEvent(action, plan) {
-            if (typeof gtag === 'function') {
-                gtag('event', action, {
-                    'plan_name': plan,
-                    'currency': pageCurrency,
-                    'country': pageCountry
-                });
-            }
-        }
-
-        function openModal(plan) {
-            selectedPlan = plan;
-            trackEvent('click_cta_button', plan);
-
-            document.getElementById('selected-plan').value = plan;
-            document.getElementById('form-currency').value = pageCurrency;
-            document.getElementById('form-country').value = pageCountry;
-            document.getElementById('modal-form').classList.remove('hidden');
-            document.getElementById('modal-success').classList.add('hidden');
-            document.getElementById('email').value = '';
-            var modal = document.getElementById('waitlist-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            document.body.style.overflow = 'hidden';
-        }
-
-        function closeModal() {
-            var modal = document.getElementById('waitlist-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.body.style.overflow = '';
-        }
-
-        async function handleSubmit(e) {
-            e.preventDefault();
-            var email = document.getElementById('email').value.trim();
-            var btn = e.target.querySelector('button[type="submit"]');
-            var locale = document.getElementById('locale-strings').dataset;
-
-            document.getElementById('submit-text').textContent = locale.submitting || '...';
-            document.getElementById('submit-spinner').classList.remove('hidden');
-            btn.disabled = true;
-
-            try {
-                var res = await fetch('/api/waitlist', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        email: email,
-                        plan: selectedPlan,
-                        currency: document.getElementById('form-currency').value,
-                        utmSource: new URLSearchParams(window.location.search).get('utm_source') || ''
-                    })
-                });
-                var data = await res.json();
-
-                trackEvent('waitlist_signup', selectedPlan);
-
-                document.getElementById('modal-form').classList.add('hidden');
-                document.getElementById('modal-success').classList.remove('hidden');
-                document.getElementById('success-message').textContent = data.message;
-            } catch (err) {
-                document.getElementById('success-message').textContent = locale.error || 'Something went wrong.';
-                document.getElementById('modal-form').classList.add('hidden');
-                document.getElementById('modal-success').classList.remove('hidden');
-            } finally {
-                document.getElementById('submit-text').textContent = locale.submitText || 'Submit';
-                document.getElementById('submit-spinner').classList.add('hidden');
-                btn.disabled = false;
-            }
-        }
-
-        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
-    </script>
 </body>
 </html>
