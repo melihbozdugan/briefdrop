@@ -1,25 +1,40 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Link Expired — BriefDrop</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        body { font-family: 'Inter', system-ui, sans-serif; }
-    </style>
-</head>
-<body class="bg-[#030712] text-gray-100 min-h-screen flex items-center justify-center p-4">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Link Expired')}"></head>
+<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased flex flex-col">
 
-    <div class="text-center max-w-md">
-        <div class="w-16 h-16 rounded-full bg-yellow-500/10 flex items-center justify-center mx-auto mb-6">
-            <svg class="w-8 h-8 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+    <header class="bg-white border-b border-gray-200">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6">
+            <div class="h-14 flex items-center">
+                <span class="inline-flex items-center gap-2 select-none">
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                        <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                        <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z"
+                              stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z" fill="#FFFFFF"/>
+                    </svg>
+                    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                </span>
+            </div>
         </div>
-        <h1 class="text-2xl font-bold mb-2">Link Expired or Invalid</h1>
-        <p class="text-gray-400 mb-8">This content collection link is no longer active. It may have been removed or the project has been completed.</p>
-        <p class="text-xs text-gray-600">If you believe this is a mistake, please contact the agency that sent you this link.</p>
-    </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center px-4 py-12">
+        <div class="w-full max-w-md">
+            <div class="bd-card p-8 text-center">
+                <div class="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center mx-auto mb-5">
+                    <svg class="w-6 h-6 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                </div>
+
+                <h1 class="text-xl font-semibold tracking-tight text-gray-900 mb-2">Link Expired or Invalid</h1>
+                <p class="text-sm text-gray-500 mb-6">This content collection link is no longer active. It may have been removed or the project has been completed.</p>
+
+                <p class="text-xs text-gray-400 border-t border-gray-100 pt-4">If you believe this is a mistake, please contact the agency that sent you this link.</p>
+            </div>
+
+            <p class="text-center text-gray-400 text-xs mt-6">Powered by <span class="text-teal-700 font-medium">BriefDrop</span></p>
+        </div>
+    </main>
 
 </body>
 </html>

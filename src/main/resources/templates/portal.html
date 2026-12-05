@@ -1,39 +1,50 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${project.name} + ' — BriefDrop'">Client Portal — BriefDrop</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-        body { font-family: 'Inter', system-ui, sans-serif; }
-        .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.06); }
-    </style>
-</head>
-<body class="bg-[#030712] text-gray-100 min-h-screen">
+<head th:replace="~{fragments/layout :: head(${project.name})}"></head>
+<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
-    <nav class="bg-[#030712]/80 backdrop-blur-xl border-b border-white/5">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6 flex items-center justify-between h-16">
-            <span class="text-xl font-bold"><span class="text-indigo-400">Brief</span>Drop</span>
-            <span class="text-xs text-gray-500 hidden sm:inline" th:text="${project.name}">Project</span>
+    <header class="bg-white border-b border-gray-200">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6">
+            <div class="h-14 flex items-center justify-between gap-4">
+                <span class="inline-flex items-center gap-2 select-none">
+                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                        <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                        <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z"
+                              stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z" fill="#FFFFFF"/>
+                    </svg>
+                    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                </span>
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-sm text-gray-700 truncate max-w-[160px] sm:max-w-[260px]" th:text="${project.name}">Project</span>
+                    <span class="text-xs px-2 py-0.5 rounded-full font-medium border shrink-0"
+                          th:classappend="${project.status == 'COMPLETED' ? 'bg-green-50 text-green-700 border-green-200' : (project.status == 'IN_PROGRESS' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')}"
+                          th:text="${project.status}">PENDING</span>
+                </div>
+            </div>
         </div>
-    </nav>
+    </header>
 
-    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-12">
-        <div th:if="${error}" class="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-400 text-sm text-center mb-8" th:text="${error}">
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
+
+        <div th:if="${error}"
+             class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 text-center"
+             th:text="${error}">
             Error message
         </div>
 
-        <div th:if="${param.success}" class="bg-green-500/10 border border-green-500/20 rounded-xl p-4 text-green-400 text-center mb-8">
+        <div th:if="${param.success}"
+             class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 text-center">
             Thanks! Your content has been submitted. You can update it anytime using this link.
         </div>
 
-        <div class="mb-8">
-            <h1 class="text-2xl font-bold" th:text="${project.name}">Project Name</h1>
+        <div class="mb-6">
+            <h1 class="text-2xl font-semibold tracking-tight" th:text="${project.name}">Project Name</h1>
             <p class="text-gray-500 mt-1 text-sm">No account needed — just fill in the details below.</p>
-            <div th:if="${agency.company != null or agency.phone != null}" class="mt-3 glass rounded-xl p-3 text-xs text-gray-400">
-                <p class="text-gray-300 font-medium mb-1">Requested by:</p>
+
+            <div th:if="${agency.company != null or agency.phone != null}"
+                 class="mt-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
+                <p class="text-gray-700 font-medium mb-1">Requested by:</p>
                 <p th:if="${agency.company != null}" th:text="${agency.company}">Company</p>
                 <p th:text="${agency.fullName}">Name</p>
                 <p th:if="${agency.phone != null}" th:text="${agency.phone}">Phone</p>
@@ -41,25 +52,50 @@
             </div>
         </div>
 
-        <form method="post" th:action="@{/portal/{token}(token=${project.magicToken})}"
-              enctype="multipart/form-data" class="space-y-6">
+        <!-- Completion progress (safe against empty field list / divide-by-zero) -->
+        <div th:with="total=${#lists.size(project.template.fields)},
+                       done=${#lists.size(project.template.fields.?[existingMap.containsKey(id)])},
+                       pct=${total == 0 ? 0 : (done * 100 / total)}"
+             class="bd-card p-4 sm:p-5 mb-6">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-medium text-gray-700">Completion</span>
+                <span class="text-sm text-gray-500">
+                    <span class="font-semibold text-gray-900" th:text="${done}">0</span>
+                    <span>/</span>
+                    <span th:text="${total}">0</span>
+                    completed
+                </span>
+            </div>
+            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden" role="progressbar"
+                 th:attr="aria-valuenow=${pct},aria-valuemin=0,aria-valuemax=100">
+                <div class="h-full rounded-full bg-teal-700 transition-all"
+                     th:style="'width:' + ${pct} + '%'"></div>
+            </div>
+        </div>
 
-            <div th:each="field : ${fields}" class="glass rounded-2xl p-5">
+        <form method="post" th:action="@{/portal/{token}(token=${project.magicToken})}"
+              enctype="multipart/form-data" class="space-y-4">
+
+            <div th:each="field : ${fields}" class="bd-card p-5">
                 <div class="flex items-center gap-2 mb-3">
                     <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-500/10' : (field.fieldType == 'PASSWORD' ? 'bg-orange-500/10' : (field.fieldType == 'URL' ? 'bg-purple-500/10' : (field.fieldType == 'NUMBER' ? 'bg-cyan-500/10' : 'bg-blue-500/10')))}">
+                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-50' : (field.fieldType == 'PASSWORD' ? 'bg-amber-50' : (field.fieldType == 'URL' ? 'bg-teal-50' : (field.fieldType == 'NUMBER' ? 'bg-cyan-50' : 'bg-blue-50')))}">
                         <span class="text-xs font-bold"
-                              th:classappend="${field.fieldType == 'FILE' ? 'text-green-400' : (field.fieldType == 'PASSWORD' ? 'text-orange-400' : (field.fieldType == 'URL' ? 'text-purple-400' : (field.fieldType == 'NUMBER' ? 'text-cyan-400' : 'text-blue-400')))}"
+                              th:classappend="${field.fieldType == 'FILE' ? 'text-green-700' : (field.fieldType == 'PASSWORD' ? 'text-amber-700' : (field.fieldType == 'URL' ? 'text-teal-700' : (field.fieldType == 'NUMBER' ? 'text-cyan-700' : 'text-blue-700')))}"
                               th:text="${field.fieldType == 'FILE' ? '↑' : (field.fieldType == 'PASSWORD' ? '#' : (field.fieldType == 'URL' ? '↗' : (field.fieldType == 'NUMBER' ? '#' : 'T')))}">T</span>
                     </div>
-                    <div>
-                        <label class="font-medium text-sm" th:text="${field.label}">Label</label>
-                        <span th:if="${field.required}" class="text-red-400 text-xs ml-1">*</span>
+                    <div class="min-w-0">
+                        <label class="font-medium text-sm text-gray-900" th:text="${field.label}">Label</label>
+                        <span th:if="${field.required}" class="text-red-600 text-xs ml-1" aria-hidden="true">*</span>
                     </div>
+                    <span th:if="${existingMap.containsKey(field.id)}"
+                          class="ml-auto text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-50 text-green-700 border border-green-200 shrink-0">
+                        Provided
+                    </span>
                 </div>
 
-                <p th:if="${field.description}" class="text-xs text-gray-400 mb-3" th:text="${field.description}">Description</p>
-                <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-600 mb-3">
+                <p th:if="${field.description}" class="text-xs text-gray-500 mb-3" th:text="${field.description}">Description</p>
+                <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-500 mb-3">
                     Max <span th:text="${field.maxCount}">1</span> file(s),
                     <span th:text="${field.maxFileSizeMb}">10</span> MB each
                     <span th:if="${field.allowedFileTypes != null}"> &mdash; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
@@ -68,12 +104,12 @@
                 <div th:if="${field.fieldType == 'FILE'}">
                     <input type="file" th:name="${'file_' + field.id}"
                            th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes}"
-                           class="w-full text-sm text-gray-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 file:cursor-pointer cursor-pointer"
+                           class="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-teal-700 file:text-white hover:file:bg-teal-800 file:cursor-pointer cursor-pointer rounded-md border border-gray-300 bg-white"
                            th:required="${field.required and !existingMap.containsKey(field.id)}">
-                    <p class="file-error hidden mt-2 text-xs text-red-400"></p>
+                    <p class="file-error hidden mt-2 text-xs text-red-600"></p>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
-                         class="mt-2 text-xs text-green-400 flex items-center gap-2">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                         class="mt-2 text-xs text-green-700 flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span th:text="'Uploaded: ' + ${uf.originalFilename}">Uploaded</span>
                     </div>
                 </div>
@@ -81,31 +117,30 @@
                 <div th:unless="${field.fieldType == 'FILE'}">
                     <input th:if="${field.fieldType == 'PASSWORD'}" type="password" th:name="${'text_' + field.id}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                           class="bd-input">
                     <input th:if="${field.fieldType == 'URL'}" type="url" th:name="${'text_' + field.id}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText ?: 'https://...'}"
-                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                           class="bd-input">
                     <input th:if="${field.fieldType == 'NUMBER'}" type="number" th:name="${'text_' + field.id}"
                            th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                           class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm">
+                           class="bd-input">
                     <textarea th:if="${field.fieldType == 'TEXT'}" th:name="${'text_' + field.id}" rows="4"
                               th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                              class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all text-sm resize-y"></textarea>
+                              class="bd-input resize-y"></textarea>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"
-                         class="mt-2 text-xs text-green-400 flex items-center gap-2">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                         class="mt-2 text-xs text-green-700 flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Previously provided</span>
                     </div>
                 </div>
             </div>
 
-            <button type="submit"
-                    class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold py-4 rounded-2xl transition-all duration-200 hover:shadow-lg hover:shadow-indigo-500/25 cursor-pointer text-base">
+            <button type="submit" class="bd-btn-primary w-full !py-3.5 !text-base">
                 Submit Content
             </button>
         </form>
 
-        <p class="text-center text-gray-600 text-xs mt-6">Powered by <span class="text-indigo-400 font-medium">BriefDrop</span> &mdash; Secure content delivery.</p>
+        <p class="text-center text-gray-400 text-xs mt-6">Powered by <span class="text-teal-700 font-medium">BriefDrop</span> &mdash; Secure content delivery.</p>
     </main>
 
     <script>
