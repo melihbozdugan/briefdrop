@@ -1,33 +1,38 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Sign in')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('auth.signin')})}"></head>
 <body class="min-h-screen flex flex-col bg-[#FAFAF9] text-gray-900 antialiased">
 
     <main class="flex-1 flex items-center justify-center px-4 py-12">
         <div class="w-full max-w-md">
 
-            <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center justify-between gap-4 mb-8">
                 <a th:replace="~{fragments/layout :: brandMark}"></a>
-                <a th:href="@{/}"
-                   class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1">
-                    <span aria-hidden="true">&larr;</span> Back to home
-                </a>
+                <div class="flex items-center gap-4">
+                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
+                    <a th:href="@{/}"
+                       class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1">
+                        <span aria-hidden="true">&larr;</span> <span th:text="#{auth.backHome}">Back to home</span>
+                    </a>
+                </div>
             </div>
 
             <div class="mb-6">
-                <h1 class="text-2xl font-semibold tracking-tight text-gray-900">Sign in</h1>
-                <p class="text-sm text-gray-500 mt-1">Welcome back. Sign in to your agency account.</p>
+                <h1 class="text-2xl font-semibold tracking-tight text-gray-900" th:text="#{auth.signin}">Sign in</h1>
+                <p class="text-sm text-gray-500 mt-1" th:text="#{auth.signinSubtitle}">Welcome back. Sign in to your agency account.</p>
             </div>
 
             <div class="bd-card p-6 sm:p-8">
 
                 <div th:if="${param.error}"
-                     class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 text-center">
+                     class="mb-5 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 text-center"
+                     th:text="#{auth.invalid}">
                     Invalid email or password.
                 </div>
 
                 <div th:if="${param.logout}"
-                     class="mb-5 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-700 text-center">
+                     class="mb-5 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-sm text-green-700 text-center"
+                     th:text="#{auth.loggedOut}">
                     You have been logged out.
                 </div>
 
@@ -37,30 +42,32 @@
 
                 <form method="post" th:action="@{/login}" class="space-y-4">
                     <div>
-                        <label for="email" class="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
+                        <label for="email" class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{auth.email}">Email</label>
                         <input type="email" id="email" name="username" required autofocus
                                class="bd-input"
+                               th:placeholder="#{auth.emailPlaceholder}"
                                placeholder="you@example.com">
                     </div>
                     <div>
-                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
+                        <label for="password" class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{auth.password}">Password</label>
                         <input type="password" id="password" name="password" required
                                class="bd-input"
+                               th:placeholder="#{auth.passwordPlaceholder}"
                                placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;">
                     </div>
-                    <button type="submit" class="bd-btn-primary w-full">
+                    <button type="submit" class="bd-btn-primary w-full" th:text="#{auth.signin}">
                         Sign In
                     </button>
                 </form>
 
                 <p class="mt-6 text-center text-sm text-gray-500">
-                    Don't have an account?
-                    <a th:href="@{/register}" class="text-teal-700 hover:text-teal-800 font-medium">Create one</a>
+                    <span th:text="#{auth.noAccount}">Don't have an account?</span>
+                    <a th:href="@{/register}" class="text-teal-700 hover:text-teal-800 font-medium" th:text="#{auth.createOne}">Create one</a>
                 </p>
             </div>
 
             <div class="mt-4 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center">
-                <p class="text-xs text-gray-500">Demo login:
+                <p class="text-xs text-gray-500"><span th:text="#{auth.demo}">Demo login</span>:
                     <span class="text-gray-700 font-mono">admin@briefdrop.co</span> /
                     <span class="text-gray-700 font-mono">admin123</span>
                 </p>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Templates')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('tpl.title')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('templates', ${user})}"></header>
@@ -9,10 +9,10 @@
 
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div>
-                <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Templates</h1>
-                <p class="text-sm text-gray-500 mt-1">Define what you need from your clients.</p>
+                <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{tpl.title}">Templates</h1>
+                <p class="text-sm text-gray-500 mt-1" th:text="#{tpl.subtitle}">Define what you need from your clients.</p>
             </div>
-            <a href="/app/templates/new" class="bd-btn-primary">
+            <a href="/app/templates/new" class="bd-btn-primary" th:text="#{tpl.newTemplate}">
                 + New Template
             </a>
         </div>
@@ -28,12 +28,15 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <h3 class="font-semibold text-sm text-gray-900" th:text="${t.name}">Web Design Brief</h3>
                         <span th:if="${t.default}"
-                              class="text-[11px] bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded-full font-medium">Default</span>
+                              class="text-[11px] bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded-full font-medium"
+                              th:text="#{tpl.default}">Default</span>
                     </div>
-                    <p class="text-gray-500 text-sm mt-1" th:text="${#lists.size(t.fields)} + ' fields'">4 fields</p>
+                    <p class="text-gray-500 text-sm mt-1"
+                       th:text="${#lists.size(t.fields)} + ' ' + #{tpl.fieldCount}">4 fields</p>
                 </div>
                 <a th:href="@{/app/templates/{id}(id=${t.id})}"
-                   class="shrink-0 text-sm font-medium text-teal-700 hover:text-teal-800 transition-colors">View</a>
+                   class="shrink-0 text-sm font-medium text-teal-700 hover:text-teal-800 transition-colors"
+                   th:text="#{tpl.view}">View</a>
             </div>
         </div>
 

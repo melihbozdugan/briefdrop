@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Projects')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.title')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>
@@ -9,15 +9,15 @@
 
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div>
-                <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Projects</h1>
-                <p class="text-sm text-gray-500 mt-1">Manage client content collection.</p>
+                <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{proj.title}">Projects</h1>
+                <p class="text-sm text-gray-500 mt-1" th:text="#{proj.subtitle}">Manage client content collection.</p>
             </div>
-            <a th:if="${canCreateProject}" href="/app/projects/new" class="bd-btn-primary">
+            <a th:if="${canCreateProject}" href="/app/projects/new" class="bd-btn-primary" th:text="#{proj.newProject}">
                 + New Project
             </a>
             <span th:unless="${canCreateProject}" class="text-sm text-amber-700">
-                Project limit reached &mdash;
-                <a href="/app/billing" class="underline font-medium">Upgrade</a>
+                <span th:text="#{dash.limitReached}">Project limit reached</span> &mdash;
+                <a href="/app/billing" class="underline font-medium" th:text="#{dash.upgrade}">Upgrade</a>
             </span>
         </div>
 
@@ -30,8 +30,8 @@
              th:text="${success}"></div>
 
         <div th:if="${#lists.isEmpty(projects)}" class="bd-card p-12 text-center">
-            <p class="text-sm text-gray-500 mb-3">No projects yet. Create your first project to start collecting client content.</p>
-            <a th:if="${canCreateProject}" href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm">Create Project</a>
+            <p class="text-sm text-gray-500 mb-3" th:text="#{dash.noProjects}">No projects yet. Create your first project to start collecting client content.</p>
+            <a th:if="${canCreateProject}" href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm" th:text="#{proj.createProject}">Create Project</a>
         </div>
 
         <div class="space-y-3">
@@ -50,7 +50,8 @@
                     </div>
                 </div>
                 <a th:href="@{/app/projects/{id}(id=${p.id})}"
-                   class="shrink-0 text-gray-400 hover:text-teal-700 transition-colors" aria-label="Open project">
+                   class="shrink-0 text-gray-400 hover:text-teal-700 transition-colors"
+                   th:attr="aria-label=#{proj.openProject}" aria-label="Open project">
                     <span class="text-lg" aria-hidden="true">&rarr;</span>
                 </a>
             </div>

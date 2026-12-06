@@ -6,6 +6,8 @@ import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.TemplateRepository;
 import com.example.briefdrop.repository.UserRepository;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -24,12 +26,14 @@ public class TemplateController {
     private final TemplateRepository templateRepository;
     private final UserRepository userRepository;
     private final ProjectRepository projectRepository;
+    private final MessageSource messageSource;
 
     public TemplateController(TemplateRepository templateRepository, UserRepository userRepository,
-                              ProjectRepository projectRepository) {
+                              ProjectRepository projectRepository, MessageSource messageSource) {
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
         this.projectRepository = projectRepository;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -80,7 +84,8 @@ public class TemplateController {
         }
 
         templateRepository.save(template);
-        redirect.addFlashAttribute("success", "Template created successfully.");
+        redirect.addFlashAttribute("success",
+                messageSource.getMessage("tpl.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/templates";
     }
 
@@ -120,7 +125,8 @@ public class TemplateController {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
 
         if (projectRepository.existsByTemplateId(id)) {
-            redirect.addFlashAttribute("error", "This template is used by existing projects and cannot be edited.");
+            redirect.addFlashAttribute("error",
+                    messageSource.getMessage("tpl.inUseError", null, LocaleContextHolder.getLocale()));
             return "redirect:/app/templates/" + id;
         }
 
@@ -144,7 +150,8 @@ public class TemplateController {
         }
 
         templateRepository.save(template);
-        redirect.addFlashAttribute("success", "Template updated successfully.");
+        redirect.addFlashAttribute("success",
+                messageSource.getMessage("tpl.updated", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/templates/" + id;
     }
 }

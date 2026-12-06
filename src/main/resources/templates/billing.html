@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Billing')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('bill.title')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('billing', ${user})}"></header>
@@ -8,9 +8,9 @@
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
 
         <div class="mb-8">
-            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Billing</h1>
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{bill.title}">Billing</h1>
             <p class="text-sm text-gray-500 mt-1">
-                Current plan:
+                <span th:text="#{bill.currentPlan}">Current plan</span>:
                 <span class="text-teal-700 font-semibold" th:text="${currentPlan.name}">FREE</span>
             </p>
         </div>
@@ -22,7 +22,8 @@
                  th:classappend="${plan.name == 'LIFETIME' ? 'ring-2 ring-teal-600' : ''}">
 
                 <div th:if="${plan.name == 'LIFETIME'}"
-                     class="absolute -top-3 left-1/2 -translate-x-1/2 bg-teal-700 text-white text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap">
+                     class="absolute -top-3 left-1/2 -translate-x-1/2 bg-teal-700 text-white text-xs font-semibold px-3 py-1 rounded-full whitespace-nowrap"
+                     th:text="#{bill.mostPopular}">
                     Most Popular
                 </div>
 
@@ -30,39 +31,41 @@
 
                 <div class="mt-2 flex items-baseline gap-1">
                     <span class="text-3xl font-semibold tracking-tight text-gray-900" th:text="'$' + ${plan.priceUsd}">$0</span>
-                    <span class="text-gray-500 text-sm" th:unless="${plan.isLifetime}">/mo</span>
-                    <span class="text-gray-500 text-sm" th:if="${plan.isLifetime}">one-time</span>
+                    <span class="text-gray-500 text-sm" th:unless="${plan.isLifetime}" th:text="#{bill.mo}">/mo</span>
+                    <span class="text-gray-500 text-sm" th:if="${plan.isLifetime}" th:text="#{bill.onetime}">one-time</span>
                 </div>
 
                 <ul class="mt-6 space-y-2.5 text-sm text-gray-600 flex-1">
                     <li class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span th:text="${plan.maxProjects} + ' projects'">1 project</span>
+                        <span th:text="#{bill.projectsCount(${plan.maxProjects})}">1 project</span>
                     </li>
                     <li class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span th:text="${plan.maxStorageMb + ' MB storage'}">100 MB</span>
+                        <span th:text="#{bill.storageCount(${plan.maxStorageMb})}">100 MB</span>
                     </li>
                     <li th:if="${plan.hasReminders}" class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        Auto reminders
+                        <span th:text="#{bill.reminders}">Auto reminders</span>
                     </li>
                     <li th:if="${plan.hasWhiteLabel}" class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        White-label
+                        <span th:text="#{bill.whitelabel}">White-label</span>
                     </li>
                     <li th:if="${plan.hasCustomDomain}" class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        Custom domain (CNAME)
+                        <span th:text="#{bill.customDomain}">Custom domain (CNAME)</span>
                     </li>
                 </ul>
 
                 <button th:if="${plan.name == currentPlan.name}"
-                        class="bd-btn-secondary w-full mt-6 cursor-default" type="button">Current Plan</button>
+                        class="bd-btn-secondary w-full mt-6 cursor-default" type="button"
+                        th:text="#{bill.current}">Current Plan</button>
                 <button th:unless="${plan.name == currentPlan.name}"
                         class="bd-btn-primary w-full mt-6"
                         type="button"
-                        onclick="alert('Stripe integration coming soon. This is a demo.')">Upgrade</button>
+                        th:onclick="|alert('${#messages.msg('bill.stripeSoon')}')|"
+                        th:text="#{bill.upgrade}">Upgrade</button>
             </div>
 
         </div>

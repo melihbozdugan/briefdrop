@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,13 +27,16 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final SubscriptionRepository subscriptionRepository;
     private final PlanRepository planRepository;
+    private final MessageSource messageSource;
 
     public AuthController(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                          SubscriptionRepository subscriptionRepository, PlanRepository planRepository) {
+                          SubscriptionRepository subscriptionRepository, PlanRepository planRepository,
+                          MessageSource messageSource) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.subscriptionRepository = subscriptionRepository;
         this.planRepository = planRepository;
+        this.messageSource = messageSource;
     }
 
     @GetMapping("/login")
@@ -50,7 +55,8 @@ public class AuthController {
                            BindingResult result,
                            RedirectAttributes redirect) {
         if (userRepository.existsByEmail(form.email)) {
-            result.rejectValue("email", "duplicate", "This email is already registered.");
+            result.rejectValue("email", "duplicate",
+                    messageSource.getMessage("auth.emailTaken", null, LocaleContextHolder.getLocale()));
         }
 
         if (result.hasErrors()) {
@@ -73,7 +79,8 @@ public class AuthController {
             subscriptionRepository.save(sub);
         });
 
-        redirect.addFlashAttribute("success", "Account created! Please log in.");
+        redirect.addFlashAttribute("success",
+                messageSource.getMessage("auth.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/login";
     }
 

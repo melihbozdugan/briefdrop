@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${#messages.msg('tpl.editTitle')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
@@ -11,15 +11,12 @@
             <a th:href="@{/app/templates/{id}(id=${template.id})}" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1" th:text="#{app.back}">
                 Back
             </a>
-            <div class="flex items-center gap-1 bg-white border border-gray-200 rounded-md p-0.5">
-                <a th:href="@{/app/templates/{id}/edit(id=${template.id}, lang=en)}" class="px-2 py-0.5 rounded text-xs text-gray-600 hover:text-gray-900 hover:bg-gray-50 cursor-pointer">EN</a>
-                <a th:href="@{/app/templates/{id}/edit(id=${template.id}, lang=tr)}" class="px-2 py-0.5 rounded text-xs text-gray-600 hover:text-gray-900 hover:bg-gray-50 cursor-pointer">TR</a>
-            </div>
+            <div th:replace="~{fragments/layout :: langSwitch}"></div>
         </div>
 
         <div class="mb-6">
             <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{tpl.editTitle}">Edit Template</h1>
-            <p class="text-sm text-gray-500 mt-1">Update the fields your clients will fill in.</p>
+            <p class="text-sm text-gray-500 mt-1" th:text="#{tpl.editSubtitle}">Update the fields your clients will fill in.</p>
         </div>
 
         <form method="post" th:action="@{/app/templates/{id}/edit(id=${template.id})}" class="space-y-6">
@@ -84,6 +81,7 @@
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.allowedTypes}">Allowed Types</label>
                                 <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}"
+                                       th:placeholder="#{tpl.allowedTypesPlaceholder}"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                         </div>

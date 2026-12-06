@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('dash.pageTitle')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('dashboard', ${user})}"></header>
@@ -10,44 +10,44 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight"
-                    th:text="'Welcome, ' + ${user.fullName}">Welcome</h1>
+                    th:text="#{dash.welcomeUser(${user.fullName})}">Welcome</h1>
                 <p class="text-sm text-gray-500 mt-1">
-                    <span class="font-medium text-gray-700" th:text="${plan.name}">FREE</span> plan
+                    <span class="font-medium text-gray-700" th:text="${plan.name}">FREE</span> <span th:text="#{dash.plan}">plan</span>
                     <span class="text-gray-300 mx-1">&middot;</span>
-                    <a href="/app/billing" class="text-teal-700 hover:text-teal-800 text-sm font-medium">Upgrade</a>
+                    <a href="/app/billing" class="text-teal-700 hover:text-teal-800 text-sm font-medium" th:text="#{dash.upgrade}">Upgrade</a>
                 </p>
             </div>
 
-            <a th:if="${canCreate}" href="/app/projects/new" class="bd-btn-primary">
+            <a th:if="${canCreate}" href="/app/projects/new" class="bd-btn-primary" th:text="#{dash.newProject}">
                 + New Project
             </a>
             <span th:unless="${canCreate}" class="text-sm text-amber-700">
-                Project limit reached &mdash;
-                <a href="/app/billing" class="underline font-medium">Upgrade</a>
+                <span th:text="#{dash.limitReached}">Project limit reached</span> &mdash;
+                <a href="/app/billing" class="underline font-medium" th:text="#{dash.upgrade}">Upgrade</a>
             </span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5 mb-10">
             <div class="bd-card p-5">
                 <div class="text-2xl font-semibold tracking-tight" th:text="${projectCount}">0</div>
-                <div class="text-sm text-gray-500 mt-0.5">Active Projects</div>
+                <div class="text-sm text-gray-500 mt-0.5" th:text="#{dash.activeProjects}">Active Projects</div>
             </div>
             <div class="bd-card p-5">
                 <div class="text-2xl font-semibold tracking-tight" th:text="${pendingCount}">0</div>
-                <div class="text-sm text-gray-500 mt-0.5">Awaiting Client</div>
+                <div class="text-sm text-gray-500 mt-0.5" th:text="#{dash.awaitingClient}">Awaiting Client</div>
             </div>
             <div class="bd-card p-5">
                 <div class="text-2xl font-semibold tracking-tight" th:text="${totalFiles}">0</div>
-                <div class="text-sm text-gray-500 mt-0.5">Files Received</div>
+                <div class="text-sm text-gray-500 mt-0.5" th:text="#{dash.filesReceived}">Files Received</div>
             </div>
         </div>
 
         <!-- Project List -->
-        <h2 class="text-base font-semibold text-gray-900 mb-4">Your Projects</h2>
+        <h2 class="text-base font-semibold text-gray-900 mb-4" th:text="#{dash.yourProjects}">Your Projects</h2>
 
         <div th:if="${#lists.isEmpty(projects)}" class="bd-card p-8 text-center">
-            <p class="text-sm text-gray-500 mb-3">No projects yet.</p>
-            <a th:if="${canCreate}" href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm">Create your first project</a>
+            <p class="text-sm text-gray-500 mb-3" th:text="#{dash.noProjects}">No projects yet.</p>
+            <a th:if="${canCreate}" href="/app/projects/new" class="text-teal-700 hover:text-teal-800 font-medium text-sm" th:text="#{dash.createFirst}">Create your first project</a>
         </div>
 
         <div class="space-y-3">
@@ -68,12 +68,13 @@
                         <span th:text="${#temporals.format(p.createdAt, 'dd MMM yyyy')}">Date</span>
                         <span class="text-gray-300" aria-hidden="true">&middot;</span>
                         <span th:with="fileCount=${uploadedFileRepository.countByProjectId(p.id)}"
-                              th:text="${fileCount} + '/' + ${#lists.size(p.template.fields)} + ' fields'">0/4 fields</span>
+                              th:text="#{dash.fieldsCount(${fileCount}, ${#lists.size(p.template.fields)})}">0/4 fields</span>
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <a th:href="@{/app/projects/{id}/link(id=${p.id})}"
-                       class="text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-md hover:bg-teal-100 transition-colors">Get Link</a>
+                       class="text-xs font-medium text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-md hover:bg-teal-100 transition-colors"
+                       th:text="#{dash.getLink}">Get Link</a>
                 </div>
             </div>
         </div>

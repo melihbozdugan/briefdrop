@@ -14,6 +14,8 @@ import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -48,13 +50,14 @@ public class ProjectController {
     private final ChaserAgent chaserAgent;
     private final BriefPackagerAgent briefPackagerAgent;
     private final AgentQueueService agentQueueService;
+    private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService, ReminderService reminderService,
                              UploadedFileRepository uploadedFileRepository, StorageService storageService,
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
-                             AgentQueueService agentQueueService) {
+                             AgentQueueService agentQueueService, MessageSource messageSource) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -67,6 +70,7 @@ public class ProjectController {
         this.chaserAgent = chaserAgent;
         this.briefPackagerAgent = briefPackagerAgent;
         this.agentQueueService = agentQueueService;
+        this.messageSource = messageSource;
     }
 
     @GetMapping
@@ -84,7 +88,8 @@ public class ProjectController {
                              RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         if (!limitService.canCreateProject(user)) {
-            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
+            redirect.addFlashAttribute("error",
+                    messageSource.getMessage("proj.limitError", null, LocaleContextHolder.getLocale()));
             return "redirect:/app/projects";
         }
         List<Template> templates = templateRepository.findAccessibleNonAdhoc(user.getId());
@@ -107,7 +112,8 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
         if (!limitService.canCreateProject(user)) {
-            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
+            redirect.addFlashAttribute("error",
+                    messageSource.getMessage("proj.limitError", null, LocaleContextHolder.getLocale()));
             return "redirect:/app/projects";
         }
 
@@ -162,7 +168,8 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
 
         if (!limitService.canCreateProject(user)) {
-            redirect.addFlashAttribute("error", "Project limit reached. Please upgrade your plan to create more projects.");
+            redirect.addFlashAttribute("error",
+                    messageSource.getMessage("proj.limitError", null, LocaleContextHolder.getLocale()));
             return "redirect:/app/projects";
         }
 
@@ -222,7 +229,8 @@ public class ProjectController {
             reminderService.createReminder(project, 48);
         }
 
-        redirect.addFlashAttribute("success", "Project created! Share the magic link with your client.");
+        redirect.addFlashAttribute("success",
+                messageSource.getMessage("proj.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + project.getId() + "/link";
     }
 
@@ -342,7 +350,8 @@ public class ProjectController {
         project.setAiEnabled(aiEnabled);
         project.setAutoChaseEmail(aiEnabled && autoChaseEmail);
         projectRepository.save(project);
-        redirect.addFlashAttribute("success", "Project updated.");
+        redirect.addFlashAttribute("success",
+                messageSource.getMessage("proj.updated", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + id;
     }
 
