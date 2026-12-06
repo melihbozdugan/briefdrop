@@ -101,6 +101,7 @@ public class ProjectController {
                                 @RequestParam(required = false) String clientEmail,
                                 @RequestParam(required = false) String clientNote,
                                 @RequestParam(defaultValue = "false") boolean autoChaseEmail,
+                                @RequestParam(defaultValue = "false") boolean aiEnabled,
                                 Model model,
                                 RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
@@ -132,6 +133,7 @@ public class ProjectController {
         model.addAttribute("clientEmail", clientEmail);
         model.addAttribute("clientNote", clientNote);
         model.addAttribute("autoChaseEmail", autoChaseEmail);
+        model.addAttribute("aiEnabled", aiEnabled);
         model.addAttribute("templateId", templateId);
         model.addAttribute("fields", fields);
         model.addAttribute("user", user);
@@ -145,6 +147,7 @@ public class ProjectController {
                          @RequestParam(required = false) String clientEmail,
                          @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
+                         @RequestParam(defaultValue = "false") boolean aiEnabled,
                          @RequestParam(required = false) String[] fieldLabel,
                          @RequestParam(required = false) String[] fieldType,
                          @RequestParam(required = false) String[] fieldDesc,
@@ -178,6 +181,7 @@ public class ProjectController {
             model.addAttribute("clientEmail", clientEmail);
             model.addAttribute("clientNote", clientNote);
             model.addAttribute("autoChaseEmail", autoChaseEmail);
+            model.addAttribute("aiEnabled", aiEnabled);
             model.addAttribute("fields", fields);
             model.addAttribute("user", user);
             return "project-customize";
@@ -209,7 +213,8 @@ public class ProjectController {
             project.setClientEmail(clientEmail.trim());
         }
         project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
-        project.setAutoChaseEmail(autoChaseEmail);
+        project.setAiEnabled(aiEnabled);
+        project.setAutoChaseEmail(aiEnabled && autoChaseEmail);
         projectRepository.save(project);
 
         Plan plan = limitService.getUserPlan(user);
@@ -325,6 +330,7 @@ public class ProjectController {
                          @RequestParam(required = false) String clientEmail,
                          @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
+                         @RequestParam(defaultValue = "false") boolean aiEnabled,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
@@ -333,7 +339,8 @@ public class ProjectController {
         project.setClientName((clientName != null && !clientName.isBlank()) ? clientName.trim() : null);
         project.setClientEmail((clientEmail != null && !clientEmail.isBlank()) ? clientEmail.trim() : null);
         project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
-        project.setAutoChaseEmail(autoChaseEmail);
+        project.setAiEnabled(aiEnabled);
+        project.setAutoChaseEmail(aiEnabled && autoChaseEmail);
         projectRepository.save(project);
         redirect.addFlashAttribute("success", "Project updated.");
         return "redirect:/app/projects/" + id;
@@ -391,6 +398,11 @@ public class ProjectController {
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
+        if (!project.isAiEnabled()) {
+            redirect.addFlashAttribute("error", "AI is disabled for this project.");
+            return "redirect:/app/projects/" + id;
+        }
+
         briefPackagerAgent.packageProject(project);
         redirect.addFlashAttribute("success", "AI Executive Brief generated.");
         return "redirect:/app/projects/" + id;
@@ -404,6 +416,11 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(projectId, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (!project.isAiEnabled()) {
+            redirect.addFlashAttribute("error", "AI is disabled for this project.");
+            return "redirect:/app/projects/" + projectId;
+        }
 
         UploadedFile file = uploadedFileRepository.findById(fileId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

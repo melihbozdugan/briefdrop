@@ -53,7 +53,18 @@
 
                 <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
                     <label class="flex items-start gap-3 cursor-pointer">
-                        <input type="checkbox" name="autoChaseEmail" value="true" th:checked="${project.autoChaseEmail}"
+                        <input type="checkbox" name="aiEnabled" value="true" id="aiEnabled" th:checked="${project.aiEnabled}"
+                               class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
+                        <span class="min-w-0">
+                            <span class="block text-sm font-medium text-gray-900">Enable AI verification &amp; agents</span>
+                            <span class="block text-xs text-gray-500 mt-0.5">Turn off for strict privacy mode; client files and answers will never be sent to AI.</span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                    <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" name="autoChaseEmail" value="true" id="autoChaseEmail" th:checked="${project.autoChaseEmail}"
                                class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
                         <span class="min-w-0">
                             <span class="block text-sm font-medium text-gray-900">Auto-send AI fix emails to client</span>
@@ -71,6 +82,26 @@
         </div>
 
     </main>
+
+    <script>
+        (function () {
+            var aiEnabled = document.getElementById('aiEnabled');
+            var autoChaseEmail = document.getElementById('autoChaseEmail');
+            if (!aiEnabled || !autoChaseEmail) { return; }
+
+            function syncAutoChase() {
+                if (!aiEnabled.checked) {
+                    autoChaseEmail.checked = false;
+                    autoChaseEmail.disabled = true;
+                } else {
+                    autoChaseEmail.disabled = false;
+                }
+            }
+
+            aiEnabled.addEventListener('change', syncAutoChase);
+            syncAutoChase();
+        })();
+    </script>
 
 </body>
 </html>

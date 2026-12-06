@@ -83,6 +83,7 @@ public class PortalController {
         Project project = projectRepository.findByMagicToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
 
+        boolean aiEnabled = project.isAiEnabled();
         List<FormField> fields = project.getTemplate().getFields();
         boolean submitted = false;
 
@@ -125,9 +126,11 @@ public class PortalController {
                 uf.setOriginalFilename(safeName);
                 uf.setFileSize(uploaded.getSize());
                 uf.setTextValue(null);
-                resetAiState(uf);
+                resetAiState(uf, aiEnabled);
                 UploadedFile savedFile = uploadedFileRepository.save(uf);
-                agentQueueService.enqueueVerifyFile(project, savedFile);
+                if (aiEnabled) {
+                    agentQueueService.enqueueVerifyFile(project, savedFile);
+                }
                 submitted = true;
             } else if ("TEXT".equals(field.getFieldType())
                     || "PASSWORD".equals(field.getFieldType())
@@ -144,9 +147,11 @@ public class PortalController {
                     uf.setOriginalFilename(null);
                     uf.setFileSize(null);
                     uf.setTextValue(text.trim());
-                    resetAiState(uf);
+                    resetAiState(uf, aiEnabled);
                     UploadedFile savedFile = uploadedFileRepository.save(uf);
-                    agentQueueService.enqueueVerifyFile(project, savedFile);
+                    if (aiEnabled) {
+                        agentQueueService.enqueueVerifyFile(project, savedFile);
+                    }
                     submitted = true;
                 }
             }
@@ -175,8 +180,8 @@ public class PortalController {
             .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    private void resetAiState(UploadedFile uf) {
-        uf.setAiStatus("PENDING");
+    private void resetAiState(UploadedFile uf, boolean aiEnabled) {
+        uf.setAiStatus(aiEnabled ? "PENDING" : "DISABLED");
         uf.setAiFeedback(null);
         uf.setVerifiedAt(null);
     }

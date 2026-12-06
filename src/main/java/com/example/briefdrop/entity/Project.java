@@ -40,6 +40,9 @@ public class Project {
     @Column(name = "auto_chase_email", nullable = false)
     private boolean autoChaseEmail = true;
 
+    @Column(name = "ai_enabled", nullable = false)
+    private boolean aiEnabled = true;
+
     @Column(name = "ai_brief_summary", columnDefinition = "TEXT")
     private String aiBriefSummary;
 
@@ -83,6 +86,8 @@ public class Project {
     public void setStatus(String status) { this.status = status; }
     public boolean isAutoChaseEmail() { return autoChaseEmail; }
     public void setAutoChaseEmail(boolean autoChaseEmail) { this.autoChaseEmail = autoChaseEmail; }
+    public boolean isAiEnabled() { return aiEnabled; }
+    public void setAiEnabled(boolean aiEnabled) { this.aiEnabled = aiEnabled; }
     public String getAiBriefSummary() { return aiBriefSummary; }
     public void setAiBriefSummary(String aiBriefSummary) { this.aiBriefSummary = aiBriefSummary; }
     public Instant getCreatedAt() { return createdAt; }

@@ -24,6 +24,8 @@
                     <span class="text-[11px] px-2 py-0.5 rounded-full font-medium border shrink-0"
                           th:classappend="${project.autoChaseEmail ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-gray-100 text-gray-600 border-gray-200'}"
                           th:text="${project.autoChaseEmail ? 'Auto AI Email: ON' : 'Manual Review'}">Auto AI Email: ON</span>
+                    <span th:if="${!project.aiEnabled}"
+                          class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200 shrink-0">AI Disabled (Privacy Mode)</span>
                 </div>
                 <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
                    class="text-sm text-gray-500 mt-1"
@@ -96,7 +98,7 @@
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
                             <span th:if="${uf.aiStatus == 'ERROR'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300">AI Error</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR'}"
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR' and uf.aiStatus != 'DISABLED'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
                             <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
                                   th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
@@ -126,7 +128,7 @@
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
                             <span th:if="${uf.aiStatus == 'ERROR'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300">AI Error</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR'}"
+                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR' and uf.aiStatus != 'DISABLED'}"
                                   class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking</span>
                             <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
                                   th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
@@ -148,7 +150,7 @@
             </div>
         </div>
 
-        <div class="bd-card p-5 mt-6">
+        <div th:if="${project.aiEnabled}" class="bd-card p-5 mt-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2">
                     <svg class="w-4 h-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -195,7 +197,7 @@
 
     </main>
 
-    <script th:if="${pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
+    <script th:if="${project.aiEnabled and pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
         (function () {
             var statusUrl = /*[[@{/app/projects/{id}/ai-status(id=${project.id})}]]*/ '/app/projects/0/ai-status';
             var initialPending = /*[[${pendingAiCount}]]*/ 0;

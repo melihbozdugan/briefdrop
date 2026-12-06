@@ -65,6 +65,9 @@ public class ChaserAgent {
 
         for (Project project : projects) {
             try {
+                if (!project.isAiEnabled()) {
+                    continue;
+                }
                 if (project.getId() == null
                         || project.getClientEmail() == null
                         || project.getClientEmail().isBlank()) {
@@ -108,7 +111,7 @@ public class ChaserAgent {
 
     @Transactional
     public boolean chaseProject(Project project, boolean automatic) {
-        if (project == null) {
+        if (project == null || !project.isAiEnabled()) {
             return false;
         }
 

@@ -34,6 +34,7 @@
             <input type="hidden" name="clientEmail" th:value="${clientEmail}">
             <input type="hidden" name="clientNote" th:value="${clientNote}">
             <input type="hidden" name="autoChaseEmail" th:value="${autoChaseEmail != null ? autoChaseEmail : false}">
+            <input type="hidden" name="aiEnabled" th:value="${aiEnabled}">
 
             <div>
                 <div class="flex items-center justify-between mb-3">
@@ -45,12 +46,14 @@
                             class="text-teal-700 hover:text-teal-800 text-sm font-medium cursor-pointer shrink-0">+ Add Field</button>
                 </div>
 
+                <div id="fields-error" class="hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert"></div>
+
                 <div id="fields-container" class="space-y-4">
                     <div class="field-row bd-card p-5" th:each="field : ${fields}">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1">Field Label</label>
-                                <input type="text" name="fieldLabel" th:value="${field.label}" placeholder="e.g. Company Logo" required
+                                <input type="text" name="fieldLabel" th:value="${field.label}" placeholder="e.g. Company Logo"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                             <div>
@@ -77,6 +80,8 @@
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                         </div>
+
+                        <p class="text-xs text-gray-500 -mt-2 mb-4">AI uses the field title and description to verify client submissions (e.g., 'Transparent PNG logo').</p>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
                             <div>
@@ -121,8 +126,8 @@
                 </label>
                 <div id="custom-template-name" class="mt-4" style="display:none">
                     <label class="block text-sm font-medium text-gray-700 mb-1.5">Template Name</label>
-                    <input type="text" name="customTemplateName" placeholder="e.g. Website Content Checklist"
-                           class="bd-input">
+                    <input type="text" name="customTemplateName" id="custom-template-name-input" placeholder="e.g. Website Content Checklist"
+                           class="bd-input" disabled>
                 </div>
             </div>
 
@@ -142,16 +147,71 @@
             toggleFileOptions(typeSelect);
             container.appendChild(row);
         }
+
         function toggleFileOptions(sel) {
             if (!sel) { return; }
-            var opts = sel.closest('.field-row').querySelector('.file-options');
-            if (opts) {
-                opts.style.display = sel.value === 'FILE' ? '' : 'none';
+            var row = sel.closest('.field-row');
+            var opts = row ? row.querySelector('.file-options') : null;
+            if (!opts) { return; }
+
+            var isFile = sel.value === 'FILE';
+            opts.style.display = isFile ? '' : 'none';
+            opts.querySelectorAll('input').forEach(function (input) {
+                if (isFile) {
+                    if (input.dataset.min) { input.setAttribute('min', input.dataset.min); }
+                    if (input.dataset.max) { input.setAttribute('max', input.dataset.max); }
+                } else {
+                    if (input.getAttribute('min') !== null) { input.dataset.min = input.getAttribute('min'); }
+                    if (input.getAttribute('max') !== null) { input.dataset.max = input.getAttribute('max'); }
+                    input.removeAttribute('min');
+                    input.removeAttribute('max');
+                    input.required = false;
+                }
+            });
+        }
+
+        function toggleSaveTemplate(cb) {
+            var wrapper = document.getElementById('custom-template-name');
+            var input = document.getElementById('custom-template-name-input');
+            if (wrapper) { wrapper.style.display = cb.checked ? '' : 'none'; }
+            if (input) {
+                input.disabled = !cb.checked;
+                input.required = false;
             }
         }
-        function toggleSaveTemplate(cb) {
-            document.getElementById('custom-template-name').style.display = cb.checked ? '' : 'none';
-        }
+
+        (function () {
+            var form = document.querySelector('main form');
+            if (!form) { return; }
+
+            var errorEl = document.getElementById('fields-error');
+            form.addEventListener('submit', function (event) {
+                var rows = document.querySelectorAll('#fields-container .field-row');
+                var hasLabel = false;
+                rows.forEach(function (row) {
+                    var input = row.querySelector('input[name="fieldLabel"]');
+                    if (input && input.value.trim() !== '') { hasLabel = true; }
+                });
+                if (!hasLabel) {
+                    event.preventDefault();
+                    if (errorEl) {
+                        errorEl.textContent = 'Add at least one field with a label before creating the project.';
+                        errorEl.classList.remove('hidden');
+                        errorEl.scrollIntoView({ block: 'center' });
+                    }
+                    return;
+                }
+                if (errorEl) { errorEl.classList.add('hidden'); }
+            });
+
+            document.querySelectorAll('#fields-container .field-row').forEach(function (row) {
+                var select = row.querySelector('select[name="fieldType"]');
+                if (select) { toggleFileOptions(select); }
+            });
+
+            var saveTemplate = document.getElementById('save-as-template');
+            if (saveTemplate) { toggleSaveTemplate(saveTemplate); }
+        })();
     </script>
 </body>
 </html>

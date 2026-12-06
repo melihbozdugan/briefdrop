@@ -35,6 +35,14 @@ public class OpenAiCompatibleAiClient implements AiClient {
                     + "{\"status\":\"APPROVED\"|\"NEEDS_FIX\",\"feedback\":\"...\",\"suggestedEmailMessage\":\"...\"}. "
                     + "\"status\" yalnızca APPROVED veya NEEDS_FIX olabilir.";
 
+    private static final String VERIFICATION_SYSTEM_PROMPT =
+            "Sen bir brief denetleme asistanısın. "
+                    + "Alan başlığı (fieldLabel) ve açıklaması (fieldDescription) net ve anlamlıysa sıkı içerik denetimi yap. "
+                    + "Alan başlığı/açıklaması belirsiz, çok genel veya anlamsızsa (örn. \"asdf\", \"dosya 1\", \"test\") "
+                    + "müşteriyi haksız yere reddetme; yalnızca temel sağlamlık kontrolü yap: metin/dosya boş değilse APPROVED döndür "
+                    + "ve feedback içine mutlaka \"Alan açıklaması içerik denetimi için yeterince net olmadığından yalnızca temel format kontrolü yapıldı.\" notunu yaz. "
+                    + JSON_INSTRUCTION;
+
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String baseUrl;
@@ -79,7 +87,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         }
 
         List<Map<String, Object>> messages = new ArrayList<>();
-        messages.add(message("system", "Sen bir brief denetleme asistanısın. " + JSON_INSTRUCTION));
+        messages.add(message("system", VERIFICATION_SYSTEM_PROMPT));
         if (isImage && userContent == null) {
             messages.add(messageWithImage(
                     buildVerificationPrompt(fieldLabel, fieldDescription, fieldType, "Görsel", "(görsel ektedir)", fileName),

@@ -99,7 +99,7 @@
                 <p th:if="${field.description}" class="text-xs text-gray-500 mb-3" th:text="${field.description}">Description</p>
 
                 <div th:if="${existingMap.containsKey(field.id)}" th:with="uf=${existingMap.get(field.id)}" class="mb-3">
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div th:if="${project.aiEnabled}" class="flex flex-wrap items-center gap-2">
                         <span th:if="${uf.aiStatus == 'APPROVED'}"
                               class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Verified</span>
                         <span th:if="${uf.aiStatus == 'PENDING' or uf.aiStatus == null}"
@@ -235,7 +235,7 @@
         })();
     </script>
 
-    <script th:if="${pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
+    <script th:if="${project.aiEnabled and pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
         (function () {
             var statusUrl = /*[[@{/portal/{token}/ai-status(token=${project.magicToken})}]]*/ '/portal/token/ai-status';
             var initialPending = /*[[${pendingAiCount}]]*/ 0;
