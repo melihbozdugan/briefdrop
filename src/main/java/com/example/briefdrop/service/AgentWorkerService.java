@@ -8,11 +8,14 @@ import com.example.briefdrop.repository.UploadedFileRepository;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,7 +39,7 @@ public class AgentWorkerService {
     private final BriefPackagerAgent briefPackagerAgent;
     private final NotificationService notificationService;
 
-    private final ExecutorService executor = Executors.newFixedThreadPool(4);
+    private final ExecutorService executor;
 
     public AgentWorkerService(AgentJobRepository agentJobRepository,
                               UploadedFileRepository uploadedFileRepository,
@@ -44,7 +47,8 @@ public class AgentWorkerService {
                               VerifierAgent verifierAgent,
                               ChaserAgent chaserAgent,
                               BriefPackagerAgent briefPackagerAgent,
-                              NotificationService notificationService) {
+                              NotificationService notificationService,
+                              @Value("${briefdrop.ai.concurrency:2}") int aiConcurrency) {
         this.agentJobRepository = agentJobRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.agentQueueService = agentQueueService;
@@ -52,6 +56,8 @@ public class AgentWorkerService {
         this.chaserAgent = chaserAgent;
         this.briefPackagerAgent = briefPackagerAgent;
         this.notificationService = notificationService;
+        // Keep the pool aligned with EVREN's 2 concurrent request limit by default.
+        this.executor = Executors.newFixedThreadPool(Math.max(1, aiConcurrency));
     }
 
     @Scheduled(fixedDelayString = "${briefdrop.agent.poll-ms:5000}")
@@ -96,6 +102,16 @@ public class AgentWorkerService {
         } catch (Exception e) {
             log.error("Agent job {} failed", job.getId(), e);
             job.setLastError(truncate(e.getMessage(), 1000));
+
+            // EVREN rate limits (HTTP 429 / fair_share_limit_exceeded) are transient.
+            // Back off briefly instead of failing the job immediately.
+            if (isRateLimitError(e) && job.getAttempts() < 5) {
+                job.setStatus("PENDING");
+                job.setNextRunAt(LocalDateTime.now().plusSeconds(20));
+                agentJobRepository.save(job);
+                return;
+            }
+
             if (job.getAttempts() < job.getMaxAttempts()) {
                 job.setStatus("PENDING");
                 job.setNextRunAt(LocalDateTime.now().plusSeconds(30L * job.getAttempts()));
@@ -108,6 +124,27 @@ public class AgentWorkerService {
                 }
             }
         }
+    }
+
+    private boolean isRateLimitError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof HttpClientErrorException.TooManyRequests) {
+                return true;
+            }
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase(Locale.ROOT);
+                if (normalized.contains("429")
+                        || normalized.contains("fair_share_limit_exceeded")
+                        || normalized.contains("too many requests")) {
+                    return true;
+                }
+            }
+            Throwable cause = current.getCause();
+            current = (cause == current) ? null : cause;
+        }
+        return false;
     }
 
     private void markVerificationError(AgentJob job) {

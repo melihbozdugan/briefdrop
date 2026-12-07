@@ -31,6 +31,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -389,14 +390,63 @@ public class ProjectController {
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        boolean sent = chaserAgent.chaseProject(project, false);
-        if (sent) {
-            redirect.addFlashAttribute("success", "Smart reminder sent to client.");
-        } else {
+        if (!project.isAiEnabled()) {
             redirect.addFlashAttribute("error",
-                "No reminder sent — ensure client email is set and there are missing or needs-fix items.");
+                messageSource.getMessage("proj.reminder.aiDisabled", null, LocaleContextHolder.getLocale()));
+            return "redirect:/app/projects/" + id;
         }
+
+        if (project.getClientEmail() == null || project.getClientEmail().isBlank()) {
+            redirect.addFlashAttribute("error",
+                messageSource.getMessage("proj.reminder.noClientEmail", null, LocaleContextHolder.getLocale()));
+            return "redirect:/app/projects/" + id;
+        }
+
+        List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
+        if (!hasOutstandingItems(project, files)) {
+            redirect.addFlashAttribute("error",
+                messageSource.getMessage("proj.reminder.nothingMissing", null, LocaleContextHolder.getLocale()));
+            return "redirect:/app/projects/" + id;
+        }
+
+        agentQueueService.enqueueChaseClient(project);
+        redirect.addFlashAttribute("success",
+            messageSource.getMessage("proj.reminder.queued", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + id;
+    }
+
+    /**
+     * Mirrors ChaserAgent's selection: a required field without any submission is missing,
+     * and any submitted file/answer flagged NEEDS_FIX requires correction.
+     */
+    private boolean hasOutstandingItems(Project project, List<UploadedFile> files) {
+        if (project.getTemplate() == null || project.getTemplate().getFields() == null) {
+            return false;
+        }
+
+        Map<Long, List<UploadedFile>> filesByField = new HashMap<>();
+        for (UploadedFile file : files) {
+            if (file.getFormField() != null && file.getFormField().getId() != null) {
+                filesByField.computeIfAbsent(file.getFormField().getId(), key -> new java.util.ArrayList<>()).add(file);
+            }
+        }
+
+        for (FormField field : project.getTemplate().getFields()) {
+            List<UploadedFile> fieldFiles = filesByField.getOrDefault(field.getId(), List.of());
+            if (fieldFiles.isEmpty()) {
+                if (field.isRequired()) {
+                    return true;
+                }
+                continue;
+            }
+
+            for (UploadedFile file : fieldFiles) {
+                if ("NEEDS_FIX".equals(file.getAiStatus())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @PostMapping("/{id}/package-brief")
