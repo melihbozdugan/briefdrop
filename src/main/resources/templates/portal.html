@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${project.name})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
@@ -20,6 +20,7 @@
                     <span class="text-xs px-2 py-0.5 rounded-full font-medium border shrink-0"
                           th:classappend="${project.status == 'COMPLETED' ? 'bg-green-50 text-green-700 border-green-200' : (project.status == 'IN_PROGRESS' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')}"
                           th:text="${project.status}">PENDING</span>
+                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
                 </div>
             </div>
         </div>
@@ -34,17 +35,18 @@
         </div>
 
         <div th:if="${param.success}"
-             class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 text-center">
+             class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 text-center"
+             th:text="#{portal.thanks}">
             Thanks! Your content has been submitted. You can update it anytime using this link.
         </div>
 
         <div class="mb-6">
             <h1 class="text-2xl font-semibold tracking-tight" th:text="${project.name}">Project Name</h1>
-            <p class="text-gray-500 mt-1 text-sm">No account needed — just fill in the details below.</p>
+            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed — just fill in the details below.</p>
 
             <div th:if="${agency.company != null or agency.phone != null}"
                  class="mt-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
-                <p class="text-gray-700 font-medium mb-1">Requested by:</p>
+                <p class="text-gray-700 font-medium mb-1" th:text="#{portal.requestedBy} + ':'">Requested by:</p>
                 <p th:if="${agency.company != null}" th:text="${agency.company}">Company</p>
                 <p th:text="${agency.fullName}">Name</p>
                 <p th:if="${agency.phone != null}" th:text="${agency.phone}">Phone</p>
@@ -55,12 +57,12 @@
         <!-- Completion progress (computed server-side in PortalController) -->
         <div class="bd-card p-4 sm:p-5 mb-6">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-sm font-medium text-gray-700">Completion</span>
+                <span class="text-sm font-medium text-gray-700" th:text="#{portal.completion}">Completion</span>
                 <span class="text-sm text-gray-500">
                     <span class="font-semibold text-gray-900" th:text="${completedFields}">0</span>
                     <span>/</span>
                     <span th:text="${totalFields}">0</span>
-                    completed
+                    <span th:text="#{portal.completed}">completed</span>
                 </span>
             </div>
             <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden" role="progressbar"
@@ -71,7 +73,7 @@
         </div>
 
         <div th:if="${project.clientNote != null and !#strings.isEmpty(project.clientNote)}" class="bd-card p-4 sm:p-5 mb-6 border-teal-100 bg-teal-50/40">
-            <p class="text-sm font-semibold text-teal-800 mb-1">Note from the team</p>
+            <p class="text-sm font-semibold text-teal-800 mb-1" th:text="#{portal.noteFromTeam}">Note from the team</p>
             <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed" th:text="${project.clientNote}">Note</p>
         </div>
 
@@ -91,7 +93,8 @@
                         <span th:if="${field.required}" class="text-red-600 text-xs ml-1" aria-hidden="true">*</span>
                     </div>
                     <span th:if="${existingMap.containsKey(field.id)}"
-                          class="ml-auto text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-50 text-green-700 border border-green-200 shrink-0">
+                          class="ml-auto text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-50 text-green-700 border border-green-200 shrink-0"
+                          th:text="#{portal.provided}">
                         Provided
                     </span>
                 </div>
@@ -101,24 +104,23 @@
                 <div th:if="${existingMap.containsKey(field.id)}" th:with="uf=${existingMap.get(field.id)}" class="mb-3">
                     <div th:if="${project.aiEnabled}" class="flex flex-wrap items-center gap-2">
                         <span th:if="${uf.aiStatus == 'APPROVED'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200">AI Verified</span>
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200" th:text="#{portal.aiVerified}">AI Verified</span>
                         <span th:if="${uf.aiStatus == 'PENDING' or uf.aiStatus == null}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200">AI Checking...</span>
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200" th:text="#{portal.aiChecking}">AI Checking...</span>
                         <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200">Needs Fix</span>
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200" th:text="#{portal.needsFix}">Needs Fix</span>
                         <span th:if="${uf.aiStatus == 'ERROR'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200">Review Pending</span>
+                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200" th:text="#{portal.reviewPending}">Review Pending</span>
                     </div>
                     <div th:if="${uf.aiStatus == 'NEEDS_FIX'}"
                          class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 leading-relaxed"
-                         th:text="${uf.aiFeedback != null and !uf.aiFeedback.isBlank() ? uf.aiFeedback : 'This answer needs a small correction. Please update it and submit again.'}">
+                         th:text="${uf.aiFeedback != null and !uf.aiFeedback.isBlank() ? uf.aiFeedback : #messages.msg('portal.needsFixHint')}">
                         This answer needs a small correction.
                     </div>
                 </div>
 
                 <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-500 mb-3">
-                    Max <span th:text="${field.maxCount}">1</span> file(s),
-                    <span th:text="${field.maxFileSizeMb}">10</span> MB each
+                    <span th:text="#{portal.fileLimit(${field.maxCount}, ${field.maxFileSizeMb})}">Max 1 file(s), 10 MB each</span>
                     <span th:if="${field.allowedFileTypes != null}"> &mdash; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
                 </p>
 
@@ -126,18 +128,18 @@
                     <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
                          th:with="uf=${existingMap.get(field.id)}"
                          class="mb-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-gray-700"
-                         th:text="${'Uploaded file: ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — select a new file below to replace'}">
+                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
                         Uploaded file
                     </div>
                     <input type="file" th:name="${'file_' + field.id}"
-                           th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes}"
+                           th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes},data-file-type-error=#{portal.errorFileType},data-file-size-error=#{portal.errorFileSize}"
                            class="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-teal-700 file:text-white hover:file:bg-teal-800 file:cursor-pointer cursor-pointer rounded-md border border-gray-300 bg-white"
                            th:required="${field.required and !existingMap.containsKey(field.id)}">
                     <p class="file-error hidden mt-2 text-xs text-red-600"></p>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
                          class="mt-2 text-xs text-green-700 flex items-center gap-2">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span th:text="'Uploaded: ' + ${uf.originalFilename}">Uploaded</span>
+                        <span th:text="${#messages.msg('portal.uploadedPrefix') + ' ' + uf.originalFilename}">Uploaded</span>
                     </div>
                 </div>
 
@@ -165,17 +167,17 @@
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"
                          class="mt-2 text-xs text-green-700 flex items-center gap-2">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span>Previously provided</span>
+                        <span th:text="#{portal.previously}">Previously provided</span>
                     </div>
                 </div>
             </div>
 
-            <button type="submit" class="bd-btn-primary w-full !py-3.5 !text-base">
+            <button type="submit" class="bd-btn-primary w-full !py-3.5 !text-base" th:text="#{portal.submit}">
                 Submit Content
             </button>
         </form>
 
-        <p class="text-center text-gray-400 text-xs mt-6">Powered by <span class="text-teal-700 font-medium">BriefDrop</span> &mdash; Secure content delivery.</p>
+        <p class="text-center text-gray-400 text-xs mt-6"><span th:text="#{portal.poweredBy}">Powered by</span> <span class="text-teal-700 font-medium">BriefDrop</span> &mdash; <span th:text="#{portal.secureDelivery}">Secure content delivery.</span></p>
     </main>
 
     <script>
@@ -214,20 +216,22 @@
                     var ext = dot >= 0 ? fileName.substring(dot).toLowerCase() : '';
 
                     var allowedRaw = input.getAttribute('data-allowed-types') || '';
+                    var typeErrorTemplate = input.getAttribute('data-file-type-error') || 'Unsupported file type. Allowed: {0}';
+                    var sizeErrorTemplate = input.getAttribute('data-file-size-error') || 'File is too large. Maximum size is {0} MB.';
                     var allowed = allowedRaw.split(',')
                         .map(function (t) { return t.trim().toLowerCase(); })
                         .filter(function (t) { return t.length > 0; })
                         .map(function (t) { return t.charAt(0) === '.' ? t : '.' + t; });
 
                     if (allowed.length > 0 && (ext === '' || allowed.indexOf(ext) === -1)) {
-                        showError('Unsupported file type. Allowed: ' + allowedRaw.trim());
+                        showError(typeErrorTemplate.replace('{0}', allowedRaw.trim()));
                         return;
                     }
 
                     var maxMbRaw = input.getAttribute('data-max-size-mb');
                     var maxMb = parseInt(maxMbRaw, 10);
                     if (!isNaN(maxMb) && maxMb > 0 && file.size > maxMb * 1024 * 1024) {
-                        showError('File is too large. Maximum size is ' + maxMb + ' MB.');
+                        showError(sizeErrorTemplate.replace('{0}', maxMb));
                         return;
                     }
                 });

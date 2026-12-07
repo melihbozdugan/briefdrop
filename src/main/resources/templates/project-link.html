@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Project Link')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.linkPageTitle')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>
@@ -8,7 +8,7 @@
     <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
 
         <a href="/app/projects" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-6">
-            <span aria-hidden="true">&larr;</span> Back to Projects
+            <span aria-hidden="true">&larr;</span> <span th:text="#{proj.backToProjects}">Back to Projects</span>
         </a>
 
         <div class="flex items-center gap-3 mb-4">
@@ -16,21 +16,21 @@
                 <svg class="w-5 h-5 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">Project Created!</h1>
-                <p class="text-sm text-gray-500 mt-0.5">Share this link with your client. No password needed.</p>
+                <h1 class="text-2xl font-semibold tracking-tight" th:text="#{proj.linkCreated}">Project Created!</h1>
+                <p class="text-sm text-gray-500 mt-0.5" th:text="#{proj.linkSubtitle}">Share this link with your client. No password needed.</p>
             </div>
         </div>
 
         <div class="bd-card p-6 sm:p-7 mt-6">
-            <h2 class="text-sm font-semibold text-gray-900 mb-3">Shareable Portal Link</h2>
+            <h2 class="text-sm font-semibold text-gray-900 mb-3" th:text="#{proj.shareableLink}">Shareable Portal Link</h2>
 
             <div th:with="link=${portalUrl}">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-2">
                     <input type="text" th:value="${link}" readonly
                            class="bd-input font-mono text-xs sm:text-sm bg-gray-50"
                            id="magic-link"
-                           aria-label="Shareable portal link">
-                    <button type="button" onclick="copyLink()" class="bd-btn-primary shrink-0">
+                           th:attr="aria-label=#{proj.shareableLinkAria}" aria-label="Shareable portal link">
+                    <button type="button" onclick="copyLink()" class="bd-btn-primary shrink-0" th:text="#{app.copy}">
                         Copy
                     </button>
                 </div>
@@ -39,7 +39,7 @@
         </div>
 
         <div class="bd-card p-6 sm:p-7 mt-4">
-            <h3 class="font-semibold text-sm text-gray-900 mb-3" th:text="'Template: ' + ${project.template.name}">Template</h3>
+            <h3 class="font-semibold text-sm text-gray-900 mb-3" th:text="#{proj.templateWithName(${project.template.name})}">Template</h3>
             <div class="space-y-2">
                 <div th:each="field : ${project.template.fields}" class="text-sm text-gray-600 flex items-center gap-2">
                     <span class="w-1.5 h-1.5 rounded-full bg-teal-600 shrink-0"></span>
@@ -50,12 +50,12 @@
 
     </main>
 
-    <script>
+    <script th:inline="javascript">
         function copyLink() {
             var input = document.getElementById('magic-link');
             input.select();
             document.execCommand('copy');
-            document.getElementById('copy-feedback').textContent = 'Copied to clipboard!';
+            document.getElementById('copy-feedback').textContent = /*[[#{app.copied}]]*/ 'Copied to clipboard!';
         }
     </script>
 </body>

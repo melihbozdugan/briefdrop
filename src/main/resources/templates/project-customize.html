@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Customize Checklist')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.customizeTitle')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>
@@ -8,16 +8,16 @@
     <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10">
 
         <a href="/app/projects/new" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-3">
-            <span aria-hidden="true">&larr;</span> Back to Project Details
+            <span aria-hidden="true">&larr;</span> <span th:text="#{proj.backToProjectDetails}">Back to Project Details</span>
         </a>
 
         <div class="mb-6">
-            <p class="text-xs font-semibold uppercase tracking-wider text-teal-700 mb-1.5">Step 2 of 2 &mdash; Customize Checklist Fields</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-teal-700 mb-1.5" th:text="#{proj.customize.step2}">Step 2 of 2 &mdash; Customize Checklist Fields</p>
             <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="${name}">Project Name</h1>
             <p class="text-sm text-gray-500 mt-1">
-                <span>Checklist fields for</span>
+                <span th:text="#{proj.customize.fieldsFor}">Checklist fields for</span>
                 <span th:if="${clientName != null and !clientName.isBlank()}" class="text-gray-700 font-medium" th:text="${clientName}">Client</span>
-                <span th:if="${clientName == null or clientName.isBlank()}">your client</span>
+                <span th:if="${clientName == null or clientName.isBlank()}" th:text="#{proj.customize.yourClient}">your client</span>
                 <span>&middot;</span>
                 <span th:text="${name}">Project</span>
             </p>
@@ -39,76 +39,77 @@
             <div>
                 <div class="flex items-center justify-between mb-3">
                     <div>
-                        <label class="text-sm font-semibold text-gray-900">Checklist Fields</label>
-                        <p class="text-xs text-gray-500 mt-0.5">These are the questions your client will answer in the portal.</p>
+                        <label class="text-sm font-semibold text-gray-900" th:text="#{proj.customize.checklistFields}">Checklist Fields</label>
+                        <p class="text-xs text-gray-500 mt-0.5" th:text="#{proj.customize.checklistFieldsHint}">These are the questions your client will answer in the portal.</p>
                     </div>
                     <button type="button" onclick="addField()"
-                            class="text-teal-700 hover:text-teal-800 text-sm font-medium cursor-pointer shrink-0">+ Add Field</button>
+                            class="text-teal-700 hover:text-teal-800 text-sm font-medium cursor-pointer shrink-0" th:text="#{tpl.addField}">+ Add Field</button>
                 </div>
 
-                <div id="fields-error" class="hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert"></div>
+                <div id="fields-error" class="hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert"
+                     th:attr="data-error-message=#{proj.customize.noFieldsError}"></div>
 
                 <div id="fields-container" class="space-y-4">
                     <div class="field-row bd-card p-5" th:each="field : ${fields}">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Field Label</label>
-                                <input type="text" name="fieldLabel" th:value="${field.label}" placeholder="e.g. Company Logo"
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldLabel}">Field Label</label>
+                                <input type="text" name="fieldLabel" th:value="${field.label}" th:placeholder="#{tpl.fieldLabelPlaceholder}" placeholder="e.g. Company Logo"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Field Type</label>
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldType}">Field Type</label>
                                 <select name="fieldType" onchange="toggleFileOptions(this)" class="bd-input !py-2.5 !text-sm">
-                                    <option value="TEXT" th:selected="${field.fieldType == 'TEXT'}">Text / Long Answer</option>
-                                    <option value="FILE" th:selected="${field.fieldType == 'FILE'}">File Upload</option>
-                                    <option value="PASSWORD" th:selected="${field.fieldType == 'PASSWORD'}">Password / Credentials</option>
-                                    <option value="URL" th:selected="${field.fieldType == 'URL'}">URL / Link</option>
-                                    <option value="NUMBER" th:selected="${field.fieldType == 'NUMBER'}">Number / Quantity</option>
+                                    <option value="TEXT" th:selected="${field.fieldType == 'TEXT'}" th:text="#{tpl.typeText}">Text / Long Answer</option>
+                                    <option value="FILE" th:selected="${field.fieldType == 'FILE'}" th:text="#{tpl.typeFile}">File Upload</option>
+                                    <option value="PASSWORD" th:selected="${field.fieldType == 'PASSWORD'}" th:text="#{tpl.typePassword}">Password / Credentials</option>
+                                    <option value="URL" th:selected="${field.fieldType == 'URL'}" th:text="#{tpl.typeUrl}">URL / Link</option>
+                                    <option value="NUMBER" th:selected="${field.fieldType == 'NUMBER'}" th:text="#{tpl.typeNumber}">Number / Quantity</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Description / Hint</label>
-                                <input type="text" name="fieldDesc" th:value="${field.description}" placeholder="Explain what you need from the client"
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldDesc}">Description / Hint</label>
+                                <input type="text" name="fieldDesc" th:value="${field.description}" th:placeholder="#{tpl.fieldDescPlaceholder}" placeholder="Explain what you need from the client"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Placeholder (shown in input)</label>
-                                <input type="text" name="fieldPlaceholder" th:value="${field.placeholderText}" placeholder="e.g. https://..."
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldPlaceholder}">Placeholder (shown in input)</label>
+                                <input type="text" name="fieldPlaceholder" th:value="${field.placeholderText}" th:placeholder="#{tpl.fieldPlaceholderExample}" placeholder="e.g. https://..."
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                         </div>
 
-                        <p class="text-xs text-gray-500 -mt-2 mb-4">AI uses the field title and description to verify client submissions (e.g., 'Transparent PNG logo').</p>
+                        <p class="text-xs text-gray-500 -mt-2 mb-4" th:text="#{proj.customize.aiHint}">AI uses the field title and description to verify client submissions (e.g., 'Transparent PNG logo').</p>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Requirement</label>
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{proj.customize.requirement}">Requirement</label>
                                 <select name="fieldRequired" class="bd-input !py-2.5 !text-sm">
-                                    <option value="true" th:selected="${field.required}">Required</option>
-                                    <option value="false" th:selected="${!field.required}">Optional</option>
+                                    <option value="true" th:selected="${field.required}" th:text="#{proj.required}">Required</option>
+                                    <option value="false" th:selected="${!field.required}" th:text="#{proj.optionalOption}">Optional</option>
                                 </select>
                             </div>
                         </div>
 
                         <div class="file-options grid grid-cols-1 sm:grid-cols-2 gap-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Max File Size (MB)</label>
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.maxFileSize}">Max File Size (MB)</label>
                                 <input type="number" name="fieldMaxSize" th:value="${field.maxFileSizeMb}" min="1" max="500"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Allowed File Types</label>
-                                <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}" placeholder=".png,.jpg,.pdf,.zip"
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.allowedTypes}">Allowed File Types</label>
+                                <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}" th:placeholder="#{tpl.allowedTypesPlaceholder}" placeholder=".png,.jpg,.pdf,.zip"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
                         </div>
 
                         <div class="flex justify-end mt-4">
                             <button type="button" onclick="this.closest('.field-row').remove()"
-                                    class="text-red-600 hover:text-red-700 text-sm font-medium cursor-pointer">Remove Field</button>
+                                    class="text-red-600 hover:text-red-700 text-sm font-medium cursor-pointer" th:text="#{tpl.removeField}">Remove Field</button>
                         </div>
                     </div>
                 </div>
@@ -120,18 +121,18 @@
                            onchange="toggleSaveTemplate(this)"
                            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
                     <span class="min-w-0">
-                        <span class="block text-sm font-medium text-gray-900">Save this checklist as a reusable template</span>
-                        <span class="block text-xs text-gray-500 mt-0.5">Keep it in your Templates library for future projects. Leave unchecked for a one-off checklist.</span>
+                        <span class="block text-sm font-medium text-gray-900" th:text="#{proj.customize.saveTemplate}">Save this checklist as a reusable template</span>
+                        <span class="block text-xs text-gray-500 mt-0.5" th:text="#{proj.customize.saveTemplateHint}">Keep it in your Templates library for future projects. Leave unchecked for a one-off checklist.</span>
                     </span>
                 </label>
                 <div id="custom-template-name" class="mt-4" style="display:none">
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Template Name</label>
-                    <input type="text" name="customTemplateName" id="custom-template-name-input" placeholder="e.g. Website Content Checklist"
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{tpl.name}">Template Name</label>
+                    <input type="text" name="customTemplateName" id="custom-template-name-input" th:placeholder="#{proj.customize.templateNamePlaceholder}" placeholder="e.g. Website Content Checklist"
                            class="bd-input" disabled>
                 </div>
             </div>
 
-            <button type="submit" class="bd-btn-primary w-full">
+            <button type="submit" class="bd-btn-primary w-full" th:text="#{proj.customize.createProject}">
                 Create Project &amp; Get Link
             </button>
         </form>
@@ -195,7 +196,7 @@
                 if (!hasLabel) {
                     event.preventDefault();
                     if (errorEl) {
-                        errorEl.textContent = 'Add at least one field with a label before creating the project.';
+                        errorEl.textContent = errorEl.getAttribute('data-error-message') || 'Add at least one field with a label before creating the project.';
                         errorEl.classList.remove('hidden');
                         errorEl.scrollIntoView({ block: 'center' });
                     }

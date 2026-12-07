@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Edit Project')}"></head>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.editTitle')})}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>
@@ -8,11 +8,11 @@
     <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
 
         <a th:href="@{/app/projects/{id}(id=${project.id})}" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-3">
-            <span aria-hidden="true">&larr;</span> Back to Project
+            <span aria-hidden="true">&larr;</span> <span th:text="#{proj.backToProject}">Back to Project</span>
         </a>
 
         <div class="mb-6">
-            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">Edit Project</h1>
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{proj.editTitle}">Edit Project</h1>
             <p class="text-sm text-gray-500 mt-1" th:text="${project.name}">Project name</p>
         </div>
 
@@ -20,35 +20,36 @@
             <form method="post" th:action="@{/app/projects/{id}/edit(id=${project.id})}" class="space-y-5">
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Project Name</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{proj.name}">Project Name</label>
                     <input type="text" name="name" required autofocus th:value="${project.name}"
                            class="bd-input"
-                           placeholder="e.g. Acme Corp Website">
+                           th:placeholder="#{proj.namePlaceholder}" placeholder="e.g. Acme Corp Website">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Client Name</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{proj.clientName}">Client Name</label>
                     <input type="text" name="clientName" th:value="${project.clientName}"
                            class="bd-input"
-                           placeholder="e.g. Jane Doe">
+                           th:placeholder="#{proj.clientNamePlaceholder}" placeholder="e.g. Jane Doe">
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Client Email</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5" th:text="#{proj.clientEmail}">Client Email</label>
                     <input type="email" name="clientEmail" th:value="${project.clientEmail}"
                            class="bd-input"
-                           placeholder="e.g. jane@acme.com">
-                    <p class="text-xs text-gray-500 mt-1.5">Used for automated AI verification feedback and reminders</p>
+                           th:placeholder="#{proj.clientEmailPlaceholder}" placeholder="e.g. jane@acme.com">
+                    <p class="text-xs text-gray-500 mt-1.5" th:text="#{proj.clientEmailHint}">Used for automated AI verification feedback and reminders</p>
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                        Note for Client <span class="text-gray-400 font-normal">(optional)</span>
+                        <span th:text="#{proj.clientNote}">Note for Client</span>
+                        <span class="text-gray-400 font-normal" th:text="#{proj.optional}">(optional)</span>
                     </label>
                     <textarea name="clientNote" rows="3" class="bd-input resize-y"
-                              placeholder="Add instructions, deadlines, or a welcome message for your client..."
+                              th:placeholder="#{proj.clientNotePlaceholder}" placeholder="Add instructions, deadlines, or a welcome message for your client..."
                               th:text="${project.clientNote}"></textarea>
-                    <p class="text-xs text-gray-500 mt-1.5">Shown to your client at the top of their portal.</p>
+                    <p class="text-xs text-gray-500 mt-1.5" th:text="#{proj.clientNoteHint}">Shown to your client at the top of their portal.</p>
                 </div>
 
                 <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
@@ -56,8 +57,8 @@
                         <input type="checkbox" name="aiEnabled" value="true" id="aiEnabled" th:checked="${project.aiEnabled}"
                                class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
                         <span class="min-w-0">
-                            <span class="block text-sm font-medium text-gray-900">Enable AI verification &amp; agents</span>
-                            <span class="block text-xs text-gray-500 mt-0.5">Turn off for strict privacy mode; client files and answers will never be sent to AI.</span>
+                            <span class="block text-sm font-medium text-gray-900" th:text="#{proj.aiEnabledLabel}">Enable AI verification &amp; agents</span>
+                            <span class="block text-xs text-gray-500 mt-0.5" th:text="#{proj.aiEnabledDesc}">Turn off for strict privacy mode; client files and answers will never be sent to AI.</span>
                         </span>
                     </label>
                 </div>
@@ -67,14 +68,14 @@
                         <input type="checkbox" name="autoChaseEmail" value="true" id="autoChaseEmail" th:checked="${project.autoChaseEmail}"
                                class="mt-0.5 h-4 w-4 rounded border-gray-300 text-teal-700 focus:ring-teal-600 cursor-pointer">
                         <span class="min-w-0">
-                            <span class="block text-sm font-medium text-gray-900">Auto-send AI fix emails to client</span>
-                            <span class="block text-xs text-gray-500 mt-0.5">When enabled, the AI verifier automatically emails the client if an uploaded file or answer needs correction. Turn off to review and send manually.</span>
+                            <span class="block text-sm font-medium text-gray-900" th:text="#{proj.autoChaseLabel}">Auto-send AI fix emails to client</span>
+                            <span class="block text-xs text-gray-500 mt-0.5" th:text="#{proj.autoChaseDesc}">When enabled, the AI verifier automatically emails the client if an uploaded file or answer needs correction. Turn off to review and send manually.</span>
                         </span>
                     </label>
                 </div>
 
                 <div class="pt-1">
-                    <button type="submit" class="bd-btn-primary w-full">
+                    <button type="submit" class="bd-btn-primary w-full" th:text="#{app.save}">
                         Save Changes
                     </button>
                 </div>
