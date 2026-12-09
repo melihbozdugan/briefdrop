@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------------------
+# Caddy reverse proxy for BriefDrop
+# The DOMAIN variable comes from .env (default: briefdrop.io)
+# ---------------------------------------------------------------------------
+{
+	# Enable while testing to avoid Let's Encrypt rate limits:
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+# www.* -> apex, permanent redirect
+www.{$DOMAIN:briefdrop.io} {
+	redir https://{$DOMAIN:briefdrop.io}{uri} permanent
+}
+
+# Apex domain behind Caddy, TLS is handled automatically
+{$DOMAIN:briefdrop.io} {
+	encode zstd gzip
+
+	# Cap request bodies (matches the 50 MB upload limit)
+	request_body {
+		max_size 50MB
+	}
+
+	reverse_proxy app:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

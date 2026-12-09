@@ -48,6 +48,7 @@ logs/
 ### Environment ###
 .env
 .env.*
+!.env.example
 
 ### Uploads (client-uploaded content, never commit) ###
 uploads/
