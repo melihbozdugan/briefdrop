@@ -17,7 +17,9 @@
             </a>
             <span th:unless="${canCreateProject}" class="text-sm text-amber-700">
                 <span th:text="#{dash.limitReached}">Project limit reached</span> &mdash;
-                <a href="/app/billing" class="underline font-medium" th:text="#{dash.upgrade}">Upgrade</a>
+                <button type="button" disabled aria-disabled="true"
+                        class="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-400 cursor-not-allowed"
+                        th:text="#{pricing.comingSoon}">Coming Soon</button>
             </span>
         </div>
 

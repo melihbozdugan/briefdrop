@@ -37,4 +37,14 @@ public class BillingController {
         model.addAttribute("user", user);
         return "billing";
     }
+
+    /**
+     * Safe fallback for legacy/guessed upgrade URLs. Paid plans are not available
+     * yet, so instead of letting these paths hit a 404 (or an indefinite flow) we
+     * transparently send the user back to their projects page.
+     */
+    @GetMapping({"/billing", "/billings", "/upgrade", "/app/upgrade"})
+    public String upgradeFallback() {
+        return "redirect:/app/projects";
+    }
 }

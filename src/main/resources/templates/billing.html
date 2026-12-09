@@ -62,10 +62,9 @@
                         class="bd-btn-secondary w-full mt-6 cursor-default" type="button"
                         th:text="#{bill.current}">Current Plan</button>
                 <button th:unless="${plan.name == currentPlan.name}"
-                        class="bd-btn-primary w-full mt-6"
-                        type="button"
-                        th:onclick="|alert('${#messages.msg('bill.stripeSoon')}')|"
-                        th:text="#{bill.upgrade}">Upgrade</button>
+                        class="inline-flex w-full items-center justify-center rounded-lg border border-gray-200 bg-gray-100 px-4 py-2.5 mt-6 text-sm font-semibold text-gray-400 cursor-not-allowed"
+                        type="button" disabled aria-disabled="true"
+                        th:text="#{pricing.comingSoon}">Coming Soon</button>
             </div>
 
         </div>
