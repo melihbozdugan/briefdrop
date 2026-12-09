@@ -22,5 +22,7 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     long countByUserIdAndStatus(Long userId, String status);
 
+    long countByUserIdAndStatusNot(Long userId, String status);
+
     List<Project> findByAutoChaseEmailTrueAndStatusNot(String status);
 }

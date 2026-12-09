@@ -40,10 +40,12 @@ public class AppController {
             .mapToLong(p -> uploadedFileRepository.countByProjectId(p.getId()))
             .sum();
 
+        long activeProjectCount = limitService.countActiveProjects(user);
+
         model.addAttribute("user", user);
         model.addAttribute("projects", projects);
         model.addAttribute("plan", plan);
-        model.addAttribute("projectCount", projects.size());
+        model.addAttribute("projectCount", activeProjectCount);
         model.addAttribute("pendingCount", projects.stream().filter(p -> "PENDING".equals(p.getStatus())).count());
         model.addAttribute("totalFiles", totalFiles);
         model.addAttribute("canCreate", limitService.canCreateProject(user));

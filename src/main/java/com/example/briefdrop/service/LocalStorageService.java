@@ -1,6 +1,8 @@
 package com.example.briefdrop.service;
 
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.FileSystemResource;
@@ -27,6 +29,8 @@ import java.util.UUID;
 @Service
 @ConditionalOnProperty(name = "briefdrop.storage.type", havingValue = "local", matchIfMissing = true)
 public class LocalStorageService implements StorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalStorageService.class);
 
     private final Path uploadRoot;
 
@@ -85,12 +89,38 @@ public class LocalStorageService implements StorageService {
         }
     }
 
+    @Override
+    public void delete(String storageKey) {
+        if (storageKey == null || storageKey.isBlank()) {
+            return;
+        }
+        try {
+            Path stored = Paths.get(storageKey);
+            // Legacy records may hold an absolute path; new ones are relative keys.
+            Path target = stored.isAbsolute()
+                ? stored.normalize()
+                : uploadRoot.resolve(storageKey).normalize();
+
+            // Path traversal guard: never touch anything outside the upload root.
+            if (!target.startsWith(uploadRoot)) {
+                log.warn("Refusing to delete file outside upload root: {}", storageKey);
+                return;
+            }
+
+            if (Files.deleteIfExists(target)) {
+                log.debug("Deleted upload file: {}", target);
+            }
+        } catch (Exception e) {
+            // Missing or locked files must not fail the delete transaction.
+            log.warn("Could not delete upload file {}: {}", storageKey, e.getMessage());
+        }
+    }
+
     /**
      * Resolve a stored key to a concrete file path, supporting both relative
      * file names (new format) and legacy absolute paths.
      */
-    private Path resolve(String storageKey) throws IOException {
-        if (storageKey == null || storageKey.isBlank()) {
+    private Path resolve(String storageKey) throws IOException {        if (storageKey == null || storageKey.isBlank()) {
             throw new NoSuchFileException(String.valueOf(storageKey));
         }
 

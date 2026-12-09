@@ -34,4 +34,10 @@ public interface StorageService {
      * Whether an object/file exists for the given storage key.
      */
     boolean exists(String storageKey);
+
+    /**
+     * Remove the stored object for the given key. Implementations must be
+     * tolerant of missing objects and must never throw.
+     */
+    void delete(String storageKey);
 }

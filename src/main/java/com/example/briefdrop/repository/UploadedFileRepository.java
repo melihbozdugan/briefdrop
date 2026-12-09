@@ -14,6 +14,8 @@ public interface UploadedFileRepository extends JpaRepository<UploadedFile, Long
 
     List<UploadedFile> findByProjectId(Long projectId);
 
+    void deleteByProjectId(Long projectId);
+
     Optional<UploadedFile> findByProjectIdAndFormFieldId(Long projectId, Long formFieldId);
 
     long countByProjectId(Long projectId);

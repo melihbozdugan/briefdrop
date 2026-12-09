@@ -11,6 +11,7 @@ import com.example.briefdrop.service.AgentQueueService;
 import com.example.briefdrop.service.BriefPackagerAgent;
 import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
+import com.example.briefdrop.service.ProjectDeletionService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
@@ -51,6 +52,7 @@ public class ProjectController {
     private final ChaserAgent chaserAgent;
     private final BriefPackagerAgent briefPackagerAgent;
     private final AgentQueueService agentQueueService;
+    private final ProjectDeletionService projectDeletionService;
     private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
@@ -58,7 +60,8 @@ public class ProjectController {
                              UploadedFileRepository uploadedFileRepository, StorageService storageService,
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
-                             AgentQueueService agentQueueService, MessageSource messageSource) {
+                             AgentQueueService agentQueueService, ProjectDeletionService projectDeletionService,
+                             MessageSource messageSource) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -71,6 +74,7 @@ public class ProjectController {
         this.chaserAgent = chaserAgent;
         this.briefPackagerAgent = briefPackagerAgent;
         this.agentQueueService = agentQueueService;
+        this.projectDeletionService = projectDeletionService;
         this.messageSource = messageSource;
     }
 
@@ -447,6 +451,24 @@ public class ProjectController {
             }
         }
         return false;
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id,
+                         @AuthenticationPrincipal UserDetails principal,
+                         RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+
+        boolean deleted = projectDeletionService.deleteOwnedProject(id, user.getId());
+        if (deleted) {
+            redirect.addFlashAttribute("success",
+                messageSource.getMessage("proj.deleted", null, LocaleContextHolder.getLocale()));
+        } else {
+            // Missing project or one owned by somebody else: never reveal or delete it.
+            redirect.addFlashAttribute("error",
+                messageSource.getMessage("proj.deleteNotFound", null, LocaleContextHolder.getLocale()));
+        }
+        return "redirect:/app/projects";
     }
 
     @PostMapping("/{id}/package-brief")

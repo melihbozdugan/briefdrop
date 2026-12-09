@@ -32,9 +32,17 @@ public class LimitService {
     }
 
     public boolean canCreateProject(User user) {
+        long count = countActiveProjects(user);
         Plan plan = getUserPlan(user);
-        long count = projectRepository.countByUserId(user.getId());
         return count < plan.getMaxProjects();
+    }
+
+    /**
+     * Projects that still occupy a plan slot. Completed projects no longer count
+     * against the active project limit.
+     */
+    public long countActiveProjects(User user) {
+        return projectRepository.countByUserIdAndStatusNot(user.getId(), "COMPLETED");
     }
 
     public long getStorageUsedMb(User user) {
