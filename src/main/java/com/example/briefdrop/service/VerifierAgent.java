@@ -60,6 +60,7 @@ public class VerifierAgent {
 
         Project project = file.getProject();
         FormField field = file.getFormField();
+        String language = AiLanguage.normalize(job.getLanguage());
 
         byte[] fileBytes = null;
         String mimeType = "application/octet-stream";
@@ -81,7 +82,8 @@ public class VerifierAgent {
                 file.getTextValue(),
                 fileName,
                 mimeType,
-                fileBytes);
+                fileBytes,
+                language);
 
         file.setAiStatus(result.status());
         file.setAiFeedback(result.feedback());
@@ -92,9 +94,11 @@ public class VerifierAgent {
 
         String fieldLabel = (field != null && field.getLabel() != null && !field.getLabel().isBlank())
                 ? field.getLabel().trim()
-                : "Submission";
+                : AiLanguage.pick(language, "Gönderim", "Submission");
         String shortFeedback = (result.feedback() == null || result.feedback().isBlank())
-                ? fieldLabel + " was checked by AI."
+                ? AiLanguage.pick(language,
+                        fieldLabel + " AI tarafından kontrol edildi.",
+                        fieldLabel + " was checked by AI.")
                 : result.feedback().trim();
         notificationService.notify(project.getUser(), project, result.status(),
                 truncate(fieldLabel + " — " + result.status(), 160),
@@ -103,15 +107,17 @@ public class VerifierAgent {
         if ("NEEDS_FIX".equals(result.status())) {
             if (project.isAutoChaseEmail() && project.getClientEmail() != null
                     && !project.getClientEmail().isBlank()) {
-                sendFixEmail(project, file, result.suggestedEmailMessage(), true);
+                sendFixEmail(project, file, result.suggestedEmailMessage(), true, language);
             } else {
                 agentQueueService.log(project, file, "VERIFIER", "AWAITING_APPROVAL",
-                        "Düzeltme gerekli ancak otomatik e-posta kapalı veya müşteri e-postası yok. Manuel onay bekleniyor.");
+                        AiLanguage.pick(language,
+                                "Düzeltme gerekli ancak otomatik e-posta kapalı veya müşteri e-postası yok. Manuel onay bekleniyor.",
+                                "A fix is required but automatic e-mail is off or the client e-mail is missing. Awaiting manual approval."));
             }
         }
 
         if ("APPROVED".equals(result.status()) && allRequiredFieldsApproved(project)) {
-            agentQueueService.enqueuePackageBrief(project);
+            agentQueueService.enqueuePackageBrief(project, language);
         }
     }
 
@@ -137,35 +143,57 @@ public class VerifierAgent {
         return true;
     }
 
-    public void sendFixEmail(Project project, UploadedFile file, String suggestedMessage, boolean automatic) {
+    public void sendFixEmail(Project project, UploadedFile file, String suggestedMessage,
+                             boolean automatic, String language) {
         if (project.getClientEmail() == null || project.getClientEmail().isBlank()) {
             return;
         }
 
+        boolean tr = AiLanguage.isTurkish(language);
         String portalLink = baseUrl + "/portal/" + project.getMagicToken();
-        String fieldLabel = file.getFormField() == null ? "gönderdiğiniz içerik" : file.getFormField().getLabel();
+        String fieldLabel = file.getFormField() == null
+                ? AiLanguage.pick(language, "gönderdiğiniz içerik", "your submission")
+                : file.getFormField().getLabel();
         String feedback = (suggestedMessage == null || suggestedMessage.isBlank())
                 ? file.getAiFeedback()
                 : suggestedMessage;
         if (feedback == null || feedback.isBlank()) {
-            feedback = "Gönderdiğiniz içerikte küçük bir düzeltme gerekiyor.";
+            feedback = AiLanguage.pick(language,
+                    "Gönderdiğiniz içerikte küçük bir düzeltme gerekiyor.",
+                    "Your submission needs a small correction.");
         }
 
-        String subject = "BriefDrop: \"" + fieldLabel + "\" için küçük bir düzeltme";
-        String body = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
-                + "<p>Merhaba " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
-                + "<p>\"<strong>" + escape(fieldLabel) + "</strong>\" alanını inceledik ve küçük bir düzeltme gerekiyor:</p>"
-                + "<p style=\"padding:12px;background:#f6f7f9;border-radius:6px\">" + escape(feedback) + "</p>"
-                + "<p>Güncellenmiş içeriği aşağıdaki bağlantı üzerinden kolayca yeniden yükleyebilirsiniz:</p>"
-                + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
-                + "<p>Teşekkürler,<br>BriefDrop</p>"
-                + "</div>";
+        String subject = tr
+                ? "BriefDrop: \"" + fieldLabel + "\" için küçük bir düzeltme"
+                : "BriefDrop: A small correction is needed for \"" + fieldLabel + "\"";
+        String body;
+        if (tr) {
+            body = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Merhaba " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
+                    + "<p>\"<strong>" + escape(fieldLabel) + "</strong>\" alanını inceledik ve küçük bir düzeltme gerekiyor:</p>"
+                    + "<p style=\"padding:12px;background:#f6f7f9;border-radius:6px\">" + escape(feedback) + "</p>"
+                    + "<p>Güncellenmiş içeriği aşağıdaki bağlantı üzerinden kolayca yeniden yükleyebilirsiniz:</p>"
+                    + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
+                    + "<p>Teşekkürler,<br>BriefDrop</p>"
+                    + "</div>";
+        } else {
+            body = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Hello " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
+                    + "<p>We reviewed your \"<strong>" + escape(fieldLabel) + "</strong>\" field and a small correction is needed:</p>"
+                    + "<p style=\"padding:12px;background:#f6f7f9;border-radius:6px\">" + escape(feedback) + "</p>"
+                    + "<p>You can easily re-upload the updated content through the link below:</p>"
+                    + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
+                    + "<p>Thanks,<br>BriefDrop</p>"
+                    + "</div>";
+        }
 
         emailService.sendHtml(project.getClientEmail(), subject, body);
 
         agentQueueService.log(project, file, "VERIFIER",
                 automatic ? "AUTO_EMAIL_SENT" : "MANUAL_EMAIL_SENT",
-                "Düzeltme e-postası gönderildi: " + project.getClientEmail());
+                AiLanguage.pick(language,
+                        "Düzeltme e-postası gönderildi: " + project.getClientEmail(),
+                        "Correction e-mail sent: " + project.getClientEmail()));
     }
 
     private String resolveMimeType(String fileName) {

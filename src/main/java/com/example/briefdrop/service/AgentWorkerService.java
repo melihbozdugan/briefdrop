@@ -28,9 +28,6 @@ public class AgentWorkerService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentWorkerService.class);
 
-    private static final String VERIFY_FAILED_FEEDBACK =
-            "AI verification failed after multiple attempts. You can retry manually.";
-
     private final AgentJobRepository agentJobRepository;
     private final UploadedFileRepository uploadedFileRepository;
     private final AgentQueueService agentQueueService;
@@ -91,7 +88,9 @@ public class AgentWorkerService {
                 briefPackagerAgent.packageBrief(job);
             } else {
                 job.setStatus("FAILED");
-                job.setLastError("Bilinmeyen iş tipi: " + job.getJobType());
+                String language = AiLanguage.normalize(job.getLanguage());
+                job.setLastError(AiLanguage.pick(language,
+                        "Bilinmeyen iş tipi: ", "Unknown job type: ") + job.getJobType());
                 agentJobRepository.save(job);
                 return;
             }
@@ -101,7 +100,7 @@ public class AgentWorkerService {
             agentJobRepository.save(job);
         } catch (Exception e) {
             log.error("Agent job {} failed", job.getId(), e);
-            job.setLastError(truncate(e.getMessage(), 1000));
+            job.setLastError(truncate(e.getMessage(), 1000, job.getLanguage()));
 
             // EVREN rate limits (HTTP 429 / fair_share_limit_exceeded) are transient.
             // Back off briefly instead of failing the job immediately.
@@ -148,6 +147,7 @@ public class AgentWorkerService {
     }
 
     private void markVerificationError(AgentJob job) {
+        String language = AiLanguage.normalize(job.getLanguage());
         UploadedFile file = job.getUploadedFile();
         if (file == null || file.getId() == null) {
             return;
@@ -158,18 +158,29 @@ public class AgentWorkerService {
             return;
         }
 
+        String failureFeedback = AiLanguage.pick(language,
+                "AI doğrulaması birden fazla denemede başarısız oldu. Manuel olarak yeniden deneyebilirsiniz.",
+                "AI verification failed after multiple attempts. You can retry manually.");
+
         fresh.setAiStatus("ERROR");
-        fresh.setAiFeedback(VERIFY_FAILED_FEEDBACK);
+        fresh.setAiFeedback(failureFeedback);
         uploadedFileRepository.save(fresh);
 
         Project project = fresh.getProject() != null ? fresh.getProject() : job.getProject();
         agentQueueService.log(project, fresh, "VERIFIER", "ERROR",
-                "AI doğrulaması birden fazla denemede başarısız oldu. Manuel yeniden deneme gerekli.");
+                AiLanguage.pick(language,
+                        "AI doğrulaması birden fazla denemede başarısız oldu. Manuel yeniden deneme gerekli.",
+                        "AI verification failed after multiple attempts. A manual retry is required."));
 
         if (project != null) {
-            notificationService.notify(project.getUser(), project, "AI_ERROR", "AI verification failed",
+            String title = AiLanguage.pick(language,
+                    "AI doğrulaması başarısız", "AI verification failed");
+            String message = AiLanguage.pick(language,
+                    "\"" + project.getName() + "\" için AI doğrulaması birden fazla denemede başarısız oldu. "
+                            + "Manuel olarak yeniden deneyebilirsiniz.",
                     "AI verification failed for \"" + project.getName()
-                            + "\" after multiple attempts. You can retry manually.",
+                            + "\" after multiple attempts. You can retry manually.");
+            notificationService.notify(project.getUser(), project, "AI_ERROR", title, message,
                     "/app/projects/" + project.getId());
         }
     }
@@ -180,8 +191,12 @@ public class AgentWorkerService {
     }
 
     private String truncate(String message, int maxLength) {
+        return truncate(message, maxLength, AiLanguage.SCHEDULED_DEFAULT);
+    }
+
+    private String truncate(String message, int maxLength, String language) {
         if (message == null) {
-            return "Bilinmeyen hata";
+            return AiLanguage.pick(language, "Bilinmeyen hata", "Unknown error");
         }
         return message.length() > maxLength ? message.substring(0, maxLength) : message;
     }

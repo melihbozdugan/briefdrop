@@ -94,7 +94,7 @@ public class ChaserAgent {
                     continue;
                 }
 
-                agentQueueService.enqueueChaseClient(project);
+                agentQueueService.enqueueChaseClient(project, AiLanguage.SCHEDULED_DEFAULT);
             } catch (Exception e) {
                 log.error("Failed to schedule chase for project {}", project.getId(), e);
             }
@@ -106,14 +106,15 @@ public class ChaserAgent {
         if (job == null || job.getProject() == null) {
             return;
         }
-        chaseProject(job.getProject(), true);
+        chaseProject(job.getProject(), true, AiLanguage.normalize(job.getLanguage()));
     }
 
     @Transactional
-    public boolean chaseProject(Project project, boolean automatic) {
+    public boolean chaseProject(Project project, boolean automatic, String language) {
         if (project == null || !project.isAiEnabled()) {
             return false;
         }
+        String lang = AiLanguage.normalize(language);
 
         String clientEmail = project.getClientEmail();
         if (clientEmail == null || clientEmail.isBlank()) {
@@ -184,24 +185,41 @@ public class ChaserAgent {
             return false;
         }
 
-        String message = generateFollowUpMessage(project, missingFields, needsFixFields);
+        String message = generateFollowUpMessage(project, missingFields, needsFixFields, lang);
         String portalLink = baseUrl + "/portal/" + project.getMagicToken();
+        boolean tr = AiLanguage.isTurkish(lang);
 
-        String html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
-                + "<p>Merhaba " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
-                + "<p>" + escape(message).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</p>"
-                + "<p>Eksik bilgileri aşağıdaki bağlantıdan kolayca tamamlayabilirsiniz:</p>"
-                + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
-                + "<p>Teşekkürler,<br>BriefDrop</p>"
-                + "</div>";
+        String html;
+        if (tr) {
+            html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Merhaba " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
+                    + "<p>" + escape(message).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</p>"
+                    + "<p>Eksik bilgileri aşağıdaki bağlantıdan kolayca tamamlayabilirsiniz:</p>"
+                    + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
+                    + "<p>Teşekkürler,<br>BriefDrop</p>"
+                    + "</div>";
+        } else {
+            html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Hello " + escape(project.getClientName() == null ? "" : project.getClientName()) + ",</p>"
+                    + "<p>" + escape(message).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</p>"
+                    + "<p>You can quickly complete the missing information through the link below:</p>"
+                    + "<p><a href=\"" + escape(portalLink) + "\">" + escape(portalLink) + "</a></p>"
+                    + "<p>Thanks,<br>BriefDrop</p>"
+                    + "</div>";
+        }
 
         String projectName = project.getName() == null ? "" : project.getName();
-        String subject = "BriefDrop: \"" + projectName + "\" için eksik bilgiler";
+        String subject = tr
+                ? "BriefDrop: \"" + projectName + "\" için eksik bilgiler"
+                : "BriefDrop: Missing information for \"" + projectName + "\"";
         emailService.sendHtml(clientEmail, subject, html);
 
         String action = automatic ? SENT_ACTION : "MANUAL_CHASE_SENT";
-        String summary = (automatic ? "Otomatik" : "Manuel") + " takip e-postası gönderildi: " + clientEmail
-                + " (eksik: " + missingFields.size() + ", düzeltme: " + needsFixFields.size() + ")";
+        String summary = AiLanguage.pick(lang,
+                (automatic ? "Otomatik" : "Manuel") + " takip e-postası gönderildi: " + clientEmail
+                        + " (eksik: " + missingFields.size() + ", düzeltme: " + needsFixFields.size() + ")",
+                (automatic ? "Automatic" : "Manual") + " follow-up e-mail sent: " + clientEmail
+                        + " (missing: " + missingFields.size() + ", fixes: " + needsFixFields.size() + ")");
         agentQueueService.log(project, null, AGENT_NAME, action, summary);
 
         return true;
@@ -217,11 +235,18 @@ public class ChaserAgent {
         return filesByField;
     }
 
-    private String generateFollowUpMessage(Project project, List<String> missingFields, List<String> needsFixFields) {
-        String systemPrompt = "You are BriefDrop's client follow-up assistant. Write a short, polite follow-up "
-                + "e-mail in Turkish. Only mention the listed missing items and items that need correction. "
-                + "Do not invent other requests. Keep it under 120 words, warm and professional, and do not "
-                + "include a greeting signature block.";
+    private String generateFollowUpMessage(Project project, List<String> missingFields,
+                                           List<String> needsFixFields, String language) {
+        boolean tr = AiLanguage.isTurkish(language);
+        String systemPrompt = tr
+                ? "You are BriefDrop's client follow-up assistant. Write a short, polite follow-up "
+                        + "e-mail in Turkish. Only mention the listed missing items and items that need correction. "
+                        + "Do not invent other requests. Keep it under 120 words, warm and professional, and do not "
+                        + "include a greeting signature block."
+                : "You are BriefDrop's client follow-up assistant. Write a short, polite follow-up "
+                        + "e-mail in English. Only mention the listed missing items and items that need correction. "
+                        + "Do not invent other requests. Keep it under 120 words, warm and professional, and do not "
+                        + "include a greeting signature block.";
 
         StringBuilder userPrompt = new StringBuilder();
         userPrompt.append("Project: ").append(project.getName() == null ? "" : project.getName()).append('\n');
@@ -254,17 +279,22 @@ public class ChaserAgent {
             log.warn("AI follow-up message generation failed for project {}: {}", project.getId(), e.getMessage());
         }
 
-        return buildFallbackMessage(project, missingFields, needsFixFields);
+        return buildFallbackMessage(project, missingFields, needsFixFields, language);
     }
 
-    private String buildFallbackMessage(Project project, List<String> missingFields, List<String> needsFixFields) {
+    private String buildFallbackMessage(Project project, List<String> missingFields,
+                                        List<String> needsFixFields, String language) {
+        boolean tr = AiLanguage.isTurkish(language);
         StringBuilder message = new StringBuilder();
-        message.append("Merhaba,\n\n");
-        message.append("\"").append(project.getName() == null ? "" : project.getName())
-                .append("\" briefinizi tamamlamak için birkaç küçük bilgiye ihtiyacımız var.\n\n");
+        message.append(tr ? "Merhaba,\n\n" : "Hello,\n\n");
+        message.append(tr
+                ? "\"" + (project.getName() == null ? "" : project.getName())
+                        + "\" briefinizi tamamlamak için birkaç küçük bilgiye ihtiyacımız var.\n\n"
+                : "We need a few small details to complete your \"" + (project.getName() == null ? "" : project.getName())
+                        + "\" brief.\n\n");
 
         if (!missingFields.isEmpty()) {
-            message.append("Henüz paylaşmadığınız zorunlu alanlar:\n");
+            message.append(tr ? "Henüz paylaşmadığınız zorunlu alanlar:\n" : "Required fields you have not shared yet:\n");
             for (String item : missingFields) {
                 message.append("- ").append(item).append('\n');
             }
@@ -272,14 +302,16 @@ public class ChaserAgent {
         }
 
         if (!needsFixFields.isEmpty()) {
-            message.append("Düzeltilmesi gerekenler:\n");
+            message.append(tr ? "Düzeltilmesi gerekenler:\n" : "Items that need correction:\n");
             for (String item : needsFixFields) {
                 message.append("- ").append(item).append('\n');
             }
             message.append('\n');
         }
 
-        message.append("Portal üzerinden birkaç dakikada tamamlayabilirsiniz. Teşekkürler!");
+        message.append(tr
+                ? "Portal üzerinden birkaç dakikada tamamlayabilirsiniz. Teşekkürler!"
+                : "You can complete it in a few minutes through the portal. Thanks!");
         return message.toString();
     }
 

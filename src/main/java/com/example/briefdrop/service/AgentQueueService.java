@@ -25,7 +25,7 @@ public class AgentQueueService {
         this.agentLogRepository = agentLogRepository;
     }
 
-    public AgentJob enqueueVerifyFile(Project project, UploadedFile file) {
+    public AgentJob enqueueVerifyFile(Project project, UploadedFile file, String language) {
         AgentJob job = new AgentJob();
         job.setProject(project);
         job.setUploadedFile(file);
@@ -34,18 +34,19 @@ public class AgentQueueService {
         job.setAttempts(0);
         job.setMaxAttempts(3);
         job.setNextRunAt(LocalDateTime.now());
+        job.setLanguage(AiLanguage.normalize(language));
         return agentJobRepository.save(job);
     }
 
-    public AgentJob enqueueChaseClient(Project project) {
-        return enqueueIfAbsent(project, "CHASE_CLIENT");
+    public AgentJob enqueueChaseClient(Project project, String language) {
+        return enqueueIfAbsent(project, "CHASE_CLIENT", language);
     }
 
-    public AgentJob enqueuePackageBrief(Project project) {
-        return enqueueIfAbsent(project, "PACKAGE_BRIEF");
+    public AgentJob enqueuePackageBrief(Project project, String language) {
+        return enqueueIfAbsent(project, "PACKAGE_BRIEF", language);
     }
 
-    private AgentJob enqueueIfAbsent(Project project, String jobType) {
+    private AgentJob enqueueIfAbsent(Project project, String jobType, String language) {
         if (project == null || project.getId() == null) {
             return null;
         }
@@ -63,6 +64,7 @@ public class AgentQueueService {
         job.setAttempts(0);
         job.setMaxAttempts(3);
         job.setNextRunAt(LocalDateTime.now());
+        job.setLanguage(AiLanguage.normalize(language));
         return agentJobRepository.save(job);
     }
 

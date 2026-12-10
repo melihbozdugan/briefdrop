@@ -25,10 +25,18 @@ public class BriefPackagerAgent {
 
     private static final Logger log = LoggerFactory.getLogger(BriefPackagerAgent.class);
 
-    private static final String SYSTEM_PROMPT = "You are BriefDrop's packaging assistant. Produce a clean, "
-            + "bullet-point Executive Brief for the agency in Turkish. Include: project name, client, what was "
-            + "delivered, and important notes (AI feedback or missing items). Keep it concise and factual; do not "
-            + "invent details.";
+    private String systemPrompt(String language) {
+        if (AiLanguage.isTurkish(language)) {
+            return "You are BriefDrop's packaging assistant. Produce a clean, "
+                    + "bullet-point Executive Brief for the agency in Turkish. Include: project name, client, what was "
+                    + "delivered, and important notes (AI feedback or missing items). Keep it concise and factual; do not "
+                    + "invent details.";
+        }
+        return "You are BriefDrop's packaging assistant. Produce a clean, "
+                + "bullet-point Executive Brief for the agency in English. Include: project name, client, what was "
+                + "delivered, and important notes (AI feedback or missing items). Keep it concise and factual; do not "
+                + "invent details.";
+    }
 
     private final ProjectRepository projectRepository;
     private final UploadedFileRepository uploadedFileRepository;
@@ -59,14 +67,15 @@ public class BriefPackagerAgent {
         if (job == null || job.getProject() == null) {
             return;
         }
-        packageProject(job.getProject());
+        packageProject(job.getProject(), AiLanguage.normalize(job.getLanguage()));
     }
 
     @Transactional
-    public String packageProject(Project project) {
+    public String packageProject(Project project, String language) {
         if (project == null) {
             return "";
         }
+        String lang = AiLanguage.normalize(language);
 
         List<FormField> fields = project.getTemplate() == null
                 ? List.of()
@@ -80,14 +89,14 @@ public class BriefPackagerAgent {
 
         String summary;
         try {
-            summary = aiClient.generateText(SYSTEM_PROMPT, briefData);
+            summary = aiClient.generateText(systemPrompt(lang), briefData);
         } catch (Exception e) {
             log.warn("AI brief generation failed for project {}: {}", project.getId(), e.getMessage());
             summary = null;
         }
 
         if (summary == null || summary.isBlank()) {
-            summary = buildFallbackSummary(project, fields, filesByField);
+            summary = buildFallbackSummary(project, fields, filesByField, lang);
         }
         summary = summary.trim();
 
@@ -100,16 +109,22 @@ public class BriefPackagerAgent {
         projectRepository.save(project);
 
         agentQueueService.log(project, null, "PACKAGER", "BRIEF_PACKAGED",
-                "Ajans için Executive Brief oluşturuldu"
-                        + (allRequiredApproved ? " ve proje COMPLETED olarak işaretlendi." : "."));
+                AiLanguage.pick(lang,
+                        "Ajans için Executive Brief oluşturuldu"
+                                + (allRequiredApproved ? " ve proje COMPLETED olarak işaretlendi." : "."),
+                        "Executive Brief generated for the agency"
+                                + (allRequiredApproved ? " and the project was marked COMPLETED." : ".")));
 
-        notificationService.notify(project.getUser(), project, "BRIEF_READY", "Executive Brief ready",
-                "The Executive Brief for \"" + project.getName() + "\" is ready to review.",
+        notificationService.notify(project.getUser(), project, "BRIEF_READY",
+                AiLanguage.pick(lang, "Executive Brief hazır", "Executive Brief ready"),
+                AiLanguage.pick(lang,
+                        "\"" + project.getName() + "\" için Executive Brief incelemeye hazır.",
+                        "The Executive Brief for \"" + project.getName() + "\" is ready to review."),
                 "/app/projects/" + project.getId());
 
         String ownerEmail = project.getUser() == null ? null : project.getUser().getEmail();
         if (ownerEmail != null && !ownerEmail.isBlank()) {
-            sendBriefReadyEmail(project, ownerEmail, summary);
+            sendBriefReadyEmail(project, ownerEmail, summary, lang);
         }
 
         return summary;
@@ -181,18 +196,20 @@ public class BriefPackagerAgent {
     }
 
     private String buildFallbackSummary(Project project, List<FormField> fields,
-                                        Map<Long, List<UploadedFile>> filesByField) {
+                                        Map<Long, List<UploadedFile>> filesByField, String language) {
+        boolean tr = AiLanguage.isTurkish(language);
         StringBuilder summary = new StringBuilder();
         summary.append("Executive Brief: ").append(nullToDash(project.getName())).append('\n');
-        summary.append("Müşteri: ").append(nullToDash(project.getClientName())).append('\n');
-        summary.append("Durum: ").append(nullToDash(project.getStatus())).append("\n\n");
+        summary.append(tr ? "Müşteri: " : "Client: ").append(nullToDash(project.getClientName())).append('\n');
+        summary.append(tr ? "Durum: " : "Status: ").append(nullToDash(project.getStatus())).append("\n\n");
 
-        summary.append("Teslim edilenler:\n");
+        summary.append(tr ? "Teslim edilenler:\n" : "Delivered:\n");
         for (FormField field : fields) {
             List<UploadedFile> fieldFiles = filesByField.getOrDefault(field.getId(), List.of());
             if (fieldFiles.isEmpty()) {
                 if (field.isRequired()) {
-                    summary.append("- ").append(nullToDash(field.getLabel())).append(": henüz gönderilmedi\n");
+                    summary.append("- ").append(nullToDash(field.getLabel()))
+                            .append(tr ? ": henüz gönderilmedi\n" : ": not submitted yet\n");
                 }
                 continue;
             }
@@ -202,16 +219,16 @@ public class BriefPackagerAgent {
                 if (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank()) {
                     delivered = file.getOriginalFilename();
                 } else if (file.getTextValue() != null && !file.getTextValue().isBlank()) {
-                    delivered = "metin yanıtı";
+                    delivered = tr ? "metin yanıtı" : "text response";
                 } else {
-                    delivered = "içerik";
+                    delivered = tr ? "içerik" : "content";
                 }
                 summary.append("- ").append(nullToDash(field.getLabel())).append(": ").append(delivered)
                         .append(" (").append(nullToDash(file.getAiStatus())).append(")\n");
             }
         }
 
-        summary.append("\nÖnemli notlar:\n");
+        summary.append(tr ? "\nÖnemli notlar:\n" : "\nImportant notes:\n");
         boolean hasNote = false;
         for (FormField field : fields) {
             for (UploadedFile file : filesByField.getOrDefault(field.getId(), List.of())) {
@@ -223,26 +240,40 @@ public class BriefPackagerAgent {
             }
         }
         if (!hasNote) {
-            summary.append("- Belirgin bir not yok.\n");
+            summary.append(tr ? "- Belirgin bir not yok.\n" : "- No significant notes.\n");
         }
 
         return summary.toString();
     }
 
-    private void sendBriefReadyEmail(Project project, String ownerEmail, String summary) {
+    private void sendBriefReadyEmail(Project project, String ownerEmail, String summary, String language) {
+        boolean tr = AiLanguage.isTurkish(language);
         String link = baseUrl + "/app/projects/" + project.getId();
         String ownerName = project.getUser() == null ? "" : project.getUser().getFullName();
 
-        String html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
-                + "<p>Merhaba " + escape(ownerName) + ",</p>"
-                + "<p><strong>" + escape(project.getName()) + "</strong> için Executive Brief hazır.</p>"
-                + "<div style=\"padding:12px;background:#f6f7f9;border-radius:6px\">"
-                + escape(summary).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</div>"
-                + "<p><a href=\"" + escape(link) + "\">Proje detayını aç</a></p>"
-                + "<p>BriefDrop</p>"
-                + "</div>";
+        String html;
+        if (tr) {
+            html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Merhaba " + escape(ownerName) + ",</p>"
+                    + "<p><strong>" + escape(project.getName()) + "</strong> için Executive Brief hazır.</p>"
+                    + "<div style=\"padding:12px;background:#f6f7f9;border-radius:6px\">"
+                    + escape(summary).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</div>"
+                    + "<p><a href=\"" + escape(link) + "\">Proje detayını aç</a></p>"
+                    + "<p>BriefDrop</p>"
+                    + "</div>";
+        } else {
+            html = "<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.6\">"
+                    + "<p>Hello " + escape(ownerName) + ",</p>"
+                    + "<p>The Executive Brief for <strong>" + escape(project.getName()) + "</strong> is ready.</p>"
+                    + "<div style=\"padding:12px;background:#f6f7f9;border-radius:6px\">"
+                    + escape(summary).replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>") + "</div>"
+                    + "<p><a href=\"" + escape(link) + "\">Open project detail</a></p>"
+                    + "<p>BriefDrop</p>"
+                    + "</div>";
+        }
 
-        emailService.sendHtml(ownerEmail, "Brief Ready: " + project.getName(), html);
+        String subject = tr ? "Brief Hazır: " + project.getName() : "Brief Ready: " + project.getName();
+        emailService.sendHtml(ownerEmail, subject, html);
     }
 
     private String nullToDash(String value) {

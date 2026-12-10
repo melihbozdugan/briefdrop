@@ -6,7 +6,8 @@ package com.example.briefdrop.service;
 public interface AiClient {
 
     AiVerificationResult verifySubmission(String fieldLabel, String fieldDescription, String fieldType,
-                                          String textValue, String fileName, String mimeType, byte[] fileBytes);
+                                          String textValue, String fileName, String mimeType, byte[] fileBytes,
+                                          String language);
 
     String generateText(String systemPrompt, String userPrompt);
 }

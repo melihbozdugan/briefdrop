@@ -30,18 +30,38 @@ public class OpenAiCompatibleAiClient implements AiClient {
     private static final String APPROVED = "APPROVED";
     private static final String NEEDS_FIX = "NEEDS_FIX";
 
-    private static final String JSON_INSTRUCTION =
-            "Yalnızca saf JSON döndür, başka açıklama ekleme. Şema: "
-                    + "{\"status\":\"APPROVED\"|\"NEEDS_FIX\",\"feedback\":\"...\",\"suggestedEmailMessage\":\"...\"}. "
-                    + "\"status\" yalnızca APPROVED veya NEEDS_FIX olabilir.";
+    private static final String JSON_SCHEMA =
+            "{\"status\":\"APPROVED\"|\"NEEDS_FIX\",\"feedback\":\"...\",\"suggestedEmailMessage\":\"...\"}";
 
-    private static final String VERIFICATION_SYSTEM_PROMPT =
-            "Sen bir brief denetleme asistanısın. "
+    private String jsonInstruction(String language) {
+        if (AiLanguage.isTurkish(language)) {
+            return "Yalnızca saf JSON döndür, başka açıklama ekleme. Şema: " + JSON_SCHEMA + ". "
+                    + "\"status\" yalnızca APPROVED veya NEEDS_FIX olabilir. "
+                    + "\"feedback\" ve \"suggestedEmailMessage\" değerlerini doğal ve profesyonel Türkçe yaz.";
+        }
+        return "Return only raw JSON with no extra explanation. Schema: " + JSON_SCHEMA + ". "
+                + "\"status\" must be either APPROVED or NEEDS_FIX. "
+                + "Write the values of \"feedback\" and \"suggestedEmailMessage\" in natural, professional English.";
+    }
+
+    private String verificationSystemPrompt(String language) {
+        if (AiLanguage.isTurkish(language)) {
+            return "Sen bir brief denetleme asistanısın. "
                     + "Alan başlığı (fieldLabel) ve açıklaması (fieldDescription) net ve anlamlıysa sıkı içerik denetimi yap. "
                     + "Alan başlığı/açıklaması belirsiz, çok genel veya anlamsızsa (örn. \"asdf\", \"dosya 1\", \"test\") "
                     + "müşteriyi haksız yere reddetme; yalnızca temel sağlamlık kontrolü yap: metin/dosya boş değilse APPROVED döndür "
                     + "ve feedback içine mutlaka \"Alan açıklaması içerik denetimi için yeterince net olmadığından yalnızca temel format kontrolü yapıldı.\" notunu yaz. "
-                    + JSON_INSTRUCTION;
+                    + "Tüm yanıtı (başlıklar, özet, eksikler ve öneriler dahil) doğal ve profesyonel Türkçe yaz; JSON anahtar adlarını değiştirme. "
+                    + jsonInstruction(language);
+        }
+        return "You are a brief review assistant. "
+                + "When the field label (fieldLabel) and description (fieldDescription) are clear and meaningful, perform a strict content review. "
+                + "When the label/description is vague, too generic or meaningless (e.g. \"asdf\", \"file 1\", \"test\"), "
+                + "do not reject the client unfairly; only run a basic sanity check: if the text/file is not empty, return APPROVED "
+                + "and make sure the feedback contains the note \"Because the field description is not clear enough for a content review, only a basic format check was performed.\" "
+                + "Write the entire response (headings, summary, gaps and suggestions included) in natural, professional English; do not change JSON key names. "
+                + jsonInstruction(language);
+    }
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -66,7 +86,8 @@ public class OpenAiCompatibleAiClient implements AiClient {
 
     @Override
     public AiVerificationResult verifySubmission(String fieldLabel, String fieldDescription, String fieldType,
-                                                 String textValue, String fileName, String mimeType, byte[] fileBytes) {
+                                                 String textValue, String fileName, String mimeType, byte[] fileBytes,
+                                                 String language) {
         boolean isPdf = isPdf(mimeType, fileName);
         boolean isImage = isImage(mimeType, fileName);
 
@@ -74,23 +95,29 @@ public class OpenAiCompatibleAiClient implements AiClient {
         String selectedModel = model;
 
         if (isPdf && fileBytes != null && fileBytes.length > 0) {
-            String extracted = extractPdfText(fileBytes);
-            userContent = buildVerificationPrompt(fieldLabel, fieldDescription, fieldType, "PDF metni", extracted, fileName);
+            String extracted = extractPdfText(fileBytes, language);
+            userContent = buildVerificationPrompt(fieldLabel, fieldDescription, fieldType,
+                    AiLanguage.pick(language, "PDF metni", "PDF text"), extracted, fileName, language);
         } else if (isImage && fileBytes != null && fileBytes.length > 0) {
             selectedModel = visionModel;
             userContent = null;
         } else {
             String content = (textValue != null && !textValue.isBlank())
                     ? textValue
-                    : "(metin yok, dosya adı: " + fileName + ")";
-            userContent = buildVerificationPrompt(fieldLabel, fieldDescription, fieldType, "İçerik", content, fileName);
+                    : AiLanguage.pick(language, "(metin yok, dosya adı: " + fileName + ")",
+                            "(no text, file name: " + fileName + ")");
+            userContent = buildVerificationPrompt(fieldLabel, fieldDescription, fieldType,
+                    AiLanguage.pick(language, "İçerik", "Content"), content, fileName, language);
         }
 
         List<Map<String, Object>> messages = new ArrayList<>();
-        messages.add(message("system", VERIFICATION_SYSTEM_PROMPT));
+        messages.add(message("system", verificationSystemPrompt(language)));
         if (isImage && userContent == null) {
             messages.add(messageWithImage(
-                    buildVerificationPrompt(fieldLabel, fieldDescription, fieldType, "Görsel", "(görsel ektedir)", fileName),
+                    buildVerificationPrompt(fieldLabel, fieldDescription, fieldType,
+                            AiLanguage.pick(language, "Görsel", "Image"),
+                            AiLanguage.pick(language, "(görsel ektedir)", "(image attached)"),
+                            fileName, language),
                     mimeType,
                     fileBytes));
         } else {
@@ -98,7 +125,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         }
 
         String raw = chat(selectedModel, messages);
-        return parseVerification(raw);
+        return parseVerification(raw, language);
     }
 
     @Override
@@ -144,7 +171,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         }
     }
 
-    private AiVerificationResult parseVerification(String raw) {
+    private AiVerificationResult parseVerification(String raw, String language) {
         String cleaned = stripCodeFence(raw);
         try {
             JsonNode node = objectMapper.readTree(cleaned);
@@ -161,7 +188,9 @@ public class OpenAiCompatibleAiClient implements AiClient {
         } catch (IOException e) {
             return new AiVerificationResult(
                     NEEDS_FIX,
-                    "AI yanıtı çözümlenemedi. Ham yanıt: " + raw,
+                    AiLanguage.pick(language,
+                            "AI yanıtı çözümlenemedi. Ham yanıt: " + raw,
+                            "The AI response could not be parsed. Raw response: " + raw),
                     null);
         }
     }
@@ -182,14 +211,14 @@ public class OpenAiCompatibleAiClient implements AiClient {
     }
 
     private String buildVerificationPrompt(String fieldLabel, String fieldDescription, String fieldType,
-                                           String contentLabel, String content, String fileName) {
+                                           String contentLabel, String content, String fileName, String language) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Alan: ").append(nullToEmpty(fieldLabel)).append('\n');
-        sb.append("Açıklama: ").append(nullToEmpty(fieldDescription)).append('\n');
-        sb.append("Alan tipi: ").append(nullToEmpty(fieldType)).append('\n');
-        sb.append("Dosya adı: ").append(nullToEmpty(fileName)).append('\n');
+        sb.append(AiLanguage.pick(language, "Alan: ", "Field: ")).append(nullToEmpty(fieldLabel)).append('\n');
+        sb.append(AiLanguage.pick(language, "Açıklama: ", "Description: ")).append(nullToEmpty(fieldDescription)).append('\n');
+        sb.append(AiLanguage.pick(language, "Alan tipi: ", "Field type: ")).append(nullToEmpty(fieldType)).append('\n');
+        sb.append(AiLanguage.pick(language, "Dosya adı: ", "File name: ")).append(nullToEmpty(fileName)).append('\n');
         sb.append(contentLabel).append(":\n").append(nullToEmpty(content)).append('\n');
-        sb.append('\n').append(JSON_INSTRUCTION);
+        sb.append('\n').append(jsonInstruction(language));
         return sb.toString();
     }
 
@@ -218,7 +247,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
         return map;
     }
 
-    private String extractPdfText(byte[] fileBytes) {
+    private String extractPdfText(byte[] fileBytes, String language) {
         try (PDDocument document = Loader.loadPDF(fileBytes)) {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(document);
@@ -227,7 +256,9 @@ public class OpenAiCompatibleAiClient implements AiClient {
             }
             return text.length() > 8000 ? text.substring(0, 8000) : text;
         } catch (IOException e) {
-            return "(PDF metni çıkarılamadı: " + e.getMessage() + ")";
+            return AiLanguage.pick(language,
+                    "(PDF metni çıkarılamadı: " + e.getMessage() + ")",
+                    "(could not extract PDF text: " + e.getMessage() + ")");
         }
     }
 

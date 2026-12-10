@@ -8,6 +8,7 @@ import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.AgentQueueService;
+import com.example.briefdrop.service.AiLanguage;
 import com.example.briefdrop.service.BriefPackagerAgent;
 import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
@@ -381,7 +382,7 @@ public class ProjectController {
             return "redirect:/app/projects/" + projectId;
         }
 
-        verifierAgent.sendFixEmail(project, file, file.getAiFeedback(), false);
+        verifierAgent.sendFixEmail(project, file, file.getAiFeedback(), false, AiLanguage.current());
         redirect.addFlashAttribute("success", "Fix email sent to " + project.getClientEmail() + ".");
         return "redirect:/app/projects/" + projectId;
     }
@@ -413,7 +414,7 @@ public class ProjectController {
             return "redirect:/app/projects/" + id;
         }
 
-        agentQueueService.enqueueChaseClient(project);
+        agentQueueService.enqueueChaseClient(project, AiLanguage.current());
         redirect.addFlashAttribute("success",
             messageSource.getMessage("proj.reminder.queued", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + id;
@@ -484,7 +485,7 @@ public class ProjectController {
             return "redirect:/app/projects/" + id;
         }
 
-        briefPackagerAgent.packageProject(project);
+        briefPackagerAgent.packageProject(project, AiLanguage.current());
         redirect.addFlashAttribute("success", "AI Executive Brief generated.");
         return "redirect:/app/projects/" + id;
     }
@@ -515,7 +516,7 @@ public class ProjectController {
         file.setVerifiedAt(null);
         uploadedFileRepository.save(file);
 
-        agentQueueService.enqueueVerifyFile(project, file);
+        agentQueueService.enqueueVerifyFile(project, file, AiLanguage.current());
 
         redirect.addFlashAttribute("success", "AI verification queued again.");
         return "redirect:/app/projects/" + projectId;

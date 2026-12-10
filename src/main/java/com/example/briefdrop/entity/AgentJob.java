@@ -37,6 +37,9 @@ public class AgentJob {
     @Column(name = "last_error", columnDefinition = "TEXT")
     private String lastError;
 
+    @Column(nullable = false, length = 10)
+    private String language = "tr";
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -75,6 +78,8 @@ public class AgentJob {
     public void setNextRunAt(LocalDateTime nextRunAt) { this.nextRunAt = nextRunAt; }
     public String getLastError() { return lastError; }
     public void setLastError(String lastError) { this.lastError = lastError; }
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

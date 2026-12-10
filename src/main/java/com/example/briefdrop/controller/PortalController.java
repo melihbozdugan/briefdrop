@@ -4,6 +4,7 @@ import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
 import com.example.briefdrop.service.AgentQueueService;
+import com.example.briefdrop.service.AiLanguage;
 import com.example.briefdrop.service.NotificationService;
 import com.example.briefdrop.service.StorageService;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +85,7 @@ public class PortalController {
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
 
         boolean aiEnabled = project.isAiEnabled();
+        String language = AiLanguage.current();
         List<FormField> fields = project.getTemplate().getFields();
         boolean submitted = false;
 
@@ -129,7 +131,7 @@ public class PortalController {
                 resetAiState(uf, aiEnabled);
                 UploadedFile savedFile = uploadedFileRepository.save(uf);
                 if (aiEnabled) {
-                    agentQueueService.enqueueVerifyFile(project, savedFile);
+                    agentQueueService.enqueueVerifyFile(project, savedFile, language);
                 }
                 submitted = true;
             } else if ("TEXT".equals(field.getFieldType())
@@ -150,7 +152,7 @@ public class PortalController {
                     resetAiState(uf, aiEnabled);
                     UploadedFile savedFile = uploadedFileRepository.save(uf);
                     if (aiEnabled) {
-                        agentQueueService.enqueueVerifyFile(project, savedFile);
+                        agentQueueService.enqueueVerifyFile(project, savedFile, language);
                     }
                     submitted = true;
                 }
