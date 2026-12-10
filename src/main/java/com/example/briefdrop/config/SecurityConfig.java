@@ -33,8 +33,10 @@ public class SecurityConfig {
                         "/error",
                         "/css/**",
                         "/img/**",
+                        "/images/**",
                         "/js/**",
-                        "/favicon.ico"
+                        "/favicon.ico",
+                        "/favicon.svg"
                 ).permitAll()
                 .requestMatchers("/app/**").authenticated()
                 .anyRequest().authenticated()
