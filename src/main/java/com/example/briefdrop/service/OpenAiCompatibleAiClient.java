@@ -65,6 +65,7 @@ public class OpenAiCompatibleAiClient implements AiClient {
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
+    private final OcrService ocrService;
     private final String baseUrl;
     private final String apiKey;
     private final String model;
@@ -75,11 +76,13 @@ public class OpenAiCompatibleAiClient implements AiClient {
             @Value("${briefdrop.ai.api-key:}") String apiKey,
             @Value("${briefdrop.ai.model:deepseek-v4.1-flash}") String model,
             @Value("${briefdrop.ai.vision-model:qwen3-vl-30b}") String visionModel,
+            OcrService ocrService,
             ObjectMapper objectMapper) {
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.apiKey = apiKey;
         this.model = model;
         this.visionModel = (visionModel == null || visionModel.isBlank()) ? model : visionModel;
+        this.ocrService = ocrService;
         this.objectMapper = objectMapper;
         this.restClient = RestClient.create();
     }
@@ -93,13 +96,15 @@ public class OpenAiCompatibleAiClient implements AiClient {
 
         String userContent;
         String selectedModel = model;
+        String imageOcrText = "";
 
         if (isPdf && fileBytes != null && fileBytes.length > 0) {
-            String extracted = extractPdfText(fileBytes, language);
+            String extracted = extractPdfContent(fileBytes, language);
             userContent = buildVerificationPrompt(fieldLabel, fieldDescription, fieldType,
                     AiLanguage.pick(language, "PDF metni", "PDF text"), extracted, fileName, language);
         } else if (isImage && fileBytes != null && fileBytes.length > 0) {
             selectedModel = visionModel;
+            imageOcrText = ocrService.extractFromImage(fileBytes, mimeType);
             userContent = null;
         } else {
             String content = (textValue != null && !textValue.isBlank())
@@ -113,10 +118,16 @@ public class OpenAiCompatibleAiClient implements AiClient {
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(message("system", verificationSystemPrompt(language)));
         if (isImage && userContent == null) {
+            String imageContent = AiLanguage.pick(language, "(görsel ektedir)", "(image attached)");
+            if (imageOcrText != null && !imageOcrText.isBlank()) {
+                imageContent += "\n\n"
+                        + AiLanguage.pick(language, "OCR ile çıkarılan metin", "Text extracted by OCR")
+                        + ":\n" + imageOcrText;
+            }
             messages.add(messageWithImage(
                     buildVerificationPrompt(fieldLabel, fieldDescription, fieldType,
                             AiLanguage.pick(language, "Görsel", "Image"),
-                            AiLanguage.pick(language, "(görsel ektedir)", "(image attached)"),
+                            imageContent,
                             fileName, language),
                     mimeType,
                     fileBytes));
@@ -245,6 +256,26 @@ public class OpenAiCompatibleAiClient implements AiClient {
         map.put("role", "user");
         map.put("content", parts);
         return map;
+    }
+
+    /**
+     * Extracts PDF content for verification. Local PDFBox text is preferred; if
+     * the document is (nearly) text-free it is treated as scanned and routed
+     * through {@code dots-ocr}.
+     */
+    private String extractPdfContent(byte[] fileBytes, String language) {
+        String localText = extractPdfText(fileBytes, language);
+        boolean scanned = localText == null
+                || localText.trim().length() < ocrService.getMinPdfTextLength();
+        if (!scanned) {
+            return localText;
+        }
+
+        String ocrText = ocrService.extractFromPdf(fileBytes);
+        if (ocrText != null && !ocrText.isBlank()) {
+            return ocrText;
+        }
+        return localText;
     }
 
     private String extractPdfText(byte[] fileBytes, String language) {
