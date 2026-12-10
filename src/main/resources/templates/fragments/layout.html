@@ -19,13 +19,8 @@
 -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 
-<!-- head(title) -->
-<head th:fragment="head(title)">
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title th:text="${title} + ' — BriefDrop'">BriefDrop</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-
+<!-- headAssets: shared fonts, Tailwind and design-system styles (used by every head) -->
+<th:block th:fragment="headAssets">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
@@ -119,6 +114,47 @@
     </style>
 
     <script th:replace="~{fragments/layout :: langScript}"></script>
+</th:block>
+
+<!-- head(title): internal and private pages — these must never be indexed -->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title th:text="${title} + ' — BriefDrop'">BriefDrop</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <th:block th:replace="~{fragments/layout :: headAssets}"></th:block>
+</head>
+
+<!-- headPublic(titleKey, descriptionKey, path): indexable public page head with canonical, OpenGraph and Twitter Card -->
+<head th:fragment="headPublic(titleKey, descriptionKey, path)">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title th:text="|${#messages.msg(titleKey)} — BriefDrop|">BriefDrop</title>
+
+    <meta name="description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" th:href="|https://briefdrop.io${path}|" href="https://briefdrop.io/" />
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BriefDrop" />
+    <meta property="og:title" th:content="|${#messages.msg(titleKey)} — BriefDrop|" content="BriefDrop" />
+    <meta property="og:description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
+    <meta property="og:url" th:content="|https://briefdrop.io${path}|" content="https://briefdrop.io/" />
+    <meta property="og:image" content="https://briefdrop.io/images/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" th:content="|${#messages.msg(titleKey)} — BriefDrop|" content="BriefDrop" />
+    <meta name="twitter:description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
+    <meta name="twitter:image" content="https://briefdrop.io/images/og-image.jpg" />
+
+    <th:block th:replace="~{fragments/layout :: headAssets}"></th:block>
 </head>
 
 <body>

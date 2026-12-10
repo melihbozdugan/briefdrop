@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" class="scroll-smooth">
-<head th:replace="~{fragments/layout :: head(${#messages.msg('legal.terms.title')})}"></head>
+<head th:replace="~{fragments/layout :: headPublic('legal.terms.title', 'seo.terms.description', '/terms')}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: docNav}"></header>

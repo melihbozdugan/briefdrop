@@ -5,7 +5,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="#{page.title}">BriefDrop | Client Content Collection</title>
     <meta name="description" th:content="#{page.description}" content="Collect files, copy, and credentials from clients through one secure link.">
+    <meta name="robots" content="index, follow">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="canonical" href="https://briefdrop.io/">
+
+    <!-- OpenGraph -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="BriefDrop">
+    <meta property="og:title" th:content="#{page.title}" content="BriefDrop | Client Content Collection">
+    <meta property="og:description" th:content="#{page.description}" content="Collect files, copy, and credentials from clients through one secure link.">
+    <meta property="og:url" content="https://briefdrop.io/">
+    <meta property="og:image" content="https://briefdrop.io/images/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" th:content="#{page.title}" content="BriefDrop | Client Content Collection">
+    <meta name="twitter:description" th:content="#{page.description}" content="Collect files, copy, and credentials from clients through one secure link.">
+    <meta name="twitter:image" content="https://briefdrop.io/images/og-image.jpg">
+
+    <!-- Structured data: SoftwareApplication -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "BriefDrop",
+      "url": "https://briefdrop.io",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web",
+      "image": "https://briefdrop.io/images/og-image.jpg",
+      "description": "AI-verified client file and brief collection platform via magic links for agencies and freelancers.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
 
     <!-- Google Analytics 4 -->
     <script th:if="${@environment.getProperty('GA4_MEASUREMENT_ID') != null}" th:inline="javascript">

@@ -36,7 +36,9 @@ public class SecurityConfig {
                         "/images/**",
                         "/js/**",
                         "/favicon.ico",
-                        "/favicon.svg"
+                        "/favicon.svg",
+                        "/robots.txt",
+                        "/sitemap.xml"
                 ).permitAll()
                 .requestMatchers("/app/**").authenticated()
                 .anyRequest().authenticated()
