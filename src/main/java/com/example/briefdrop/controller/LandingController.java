@@ -59,6 +59,21 @@ public class LandingController {
         return "index";
     }
 
+    @GetMapping("/privacy")
+    public String privacy() {
+        return "privacy";
+    }
+
+    @GetMapping("/terms")
+    public String terms() {
+        return "terms";
+    }
+
+    @GetMapping("/contact")
+    public String contact() {
+        return "contact";
+    }
+
     private Map<String, Object> buildPricing(String currency) {
         Map<String, Object> pricing = new LinkedHashMap<>();
 

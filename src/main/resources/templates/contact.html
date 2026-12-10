@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" class="scroll-smooth">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('legal.contact.title')})}"></head>
+<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
+
+    <header th:replace="~{fragments/layout :: docNav}"></header>
+
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <a th:href="@{/}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900 transition-colors mb-6">
+            <span aria-hidden="true">&larr;</span> <span th:text="#{legal.backHome}">Back to home</span>
+        </a>
+
+        <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{legal.contact.title}">Contact</h1>
+        <p class="mt-3 text-base leading-relaxed text-gray-600" th:text="#{legal.contact.subtitle}">Subtitle</p>
+
+        <div class="bd-card p-6 sm:p-8 mt-8">
+            <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.contact.cardTitle}">Email support</h2>
+            <p class="mt-2 text-sm text-gray-500" th:text="#{legal.contact.cardDesc}">Desc</p>
+
+            <div class="mt-5 flex flex-col sm:flex-row sm:items-center gap-3">
+                <a href="mailto:support@briefdrop.io"
+                   class="inline-flex items-center justify-center rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 transition-colors">
+                    support@briefdrop.io
+                </a>
+                <button type="button" id="copy-email"
+                        th:attr="data-copied-label=#{legal.contact.copied}"
+                        class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer">
+                    <span id="copy-email-label" th:text="#{legal.contact.copy}">Copy address</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="bd-card p-6 sm:p-8 mt-6">
+            <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.contact.scopeTitle}">What we can help with</h2>
+            <ul class="mt-4 space-y-2.5 text-sm text-gray-600">
+                <li class="flex items-start gap-2.5"><svg class="w-4 h-4 text-teal-700 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{legal.contact.scope1}">Technical support</span></li>
+                <li class="flex items-start gap-2.5"><svg class="w-4 h-4 text-teal-700 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{legal.contact.scope2}">Bug reports</span></li>
+                <li class="flex items-start gap-2.5"><svg class="w-4 h-4 text-teal-700 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{legal.contact.scope3}">Product feedback</span></li>
+                <li class="flex items-start gap-2.5"><svg class="w-4 h-4 text-teal-700 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span th:text="#{legal.contact.scope4}">Data and account deletion requests</span></li>
+            </ul>
+            <p class="mt-5 text-sm text-gray-500 border-t border-gray-100 pt-4" th:text="#{legal.contact.response}">We typically respond within 24 hours.</p>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+
+    <script>
+        (function () {
+            var button = document.getElementById('copy-email');
+            var label = document.getElementById('copy-email-label');
+            if (!button || !label) {
+                return;
+            }
+            var original = label.textContent;
+            button.addEventListener('click', function () {
+                var done = function () {
+                    label.textContent = button.getAttribute('data-copied-label') || original;
+                    window.setTimeout(function () { label.textContent = original; }, 2000);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText('support@briefdrop.io').then(done, done);
+                } else {
+                    done();
+                }
+            });
+        })();
+    </script>
+
+</body>
+</html>

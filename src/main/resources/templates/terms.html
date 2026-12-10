@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org" class="scroll-smooth">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('legal.terms.title')})}"></head>
+<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
+
+    <header th:replace="~{fragments/layout :: docNav}"></header>
+
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <a th:href="@{/}" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900 transition-colors mb-6">
+            <span aria-hidden="true">&larr;</span> <span th:text="#{legal.backHome}">Back to home</span>
+        </a>
+
+        <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-gray-900" th:text="#{legal.terms.title}">Terms of Service</h1>
+        <p class="mt-2 text-sm text-gray-500" th:text="#{legal.updated}">Last updated: December 2026</p>
+        <p class="mt-6 text-base leading-relaxed text-gray-600" th:text="#{legal.terms.intro}">Intro</p>
+
+        <div class="mt-8 space-y-6">
+            <section class="bd-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.terms.beta.title}">Free beta, as-is</h2>
+                <p class="mt-3 text-sm leading-relaxed text-gray-600" th:text="#{legal.terms.beta.body}">Body</p>
+            </section>
+
+            <section class="bd-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.terms.ai.title}">AI disclaimer</h2>
+                <p class="mt-3 text-sm leading-relaxed text-gray-600" th:text="#{legal.terms.ai.body}">Body</p>
+            </section>
+
+            <section class="bd-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.terms.usage.title}">Acceptable use</h2>
+                <p class="mt-3 text-sm leading-relaxed text-gray-600" th:text="#{legal.terms.usage.body}">Body</p>
+            </section>
+
+            <section class="bd-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{legal.terms.limits.title}">Limits and plans</h2>
+                <p class="mt-3 text-sm leading-relaxed text-gray-600" th:text="#{legal.terms.limits.body}">Body</p>
+            </section>
+        </div>
+
+        <p class="mt-8 text-sm text-gray-500">
+            <a th:href="@{/contact}" class="text-teal-700 hover:text-teal-800 font-medium" th:text="#{legal.contactLink}">Contact us</a>
+        </p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: siteFooter}"></footer>
+
+</body>
+</html>

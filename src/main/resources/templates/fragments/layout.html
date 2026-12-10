@@ -151,6 +151,55 @@
        class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">TR</a>
 </div>
 
+<!-- docNav: public header for static/legal pages -->
+<header th:fragment="docNav" class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6">
+        <div class="h-16 flex items-center justify-between gap-4">
+            <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none"
+                     xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                    <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                    <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z"
+                          stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z"
+                          fill="#FFFFFF"/>
+                </svg>
+                <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+            </a>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a th:href="@{/}" class="hidden sm:inline-flex px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
+                   th:text="#{legal.backHome}">Back to home</a>
+                <div th:replace="~{fragments/layout :: langSwitch}"></div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- siteFooter: shared footer for public/legal pages -->
+<footer th:fragment="siteFooter" class="border-t border-gray-200 bg-white mt-16">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-3">
+                <a th:href="@{/}" class="inline-flex items-center gap-2 select-none" aria-label="BriefDrop home">
+                    <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="BriefDrop">
+                        <rect width="28" height="28" rx="7" fill="#0F766E"/>
+                        <path d="M7.5 11.25h4.1l1.65 1.85h7.25v7.15a1.5 1.5 0 0 1-1.5 1.5h-10a1.5 1.5 0 0 1-1.5-1.5v-9z" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M14 13.1c1.35 1.45 2 2.5 2 3.35a2 2 0 1 1-4 0c0-.85.65-1.9 2-3.35z" fill="#FFFFFF"/>
+                    </svg>
+                    <span class="text-sm font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                </a>
+                <span class="hidden sm:inline text-xs text-gray-500" th:text="#{footer.tagline}">The calm way to collect client content.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
+                <span th:text="#{footer.copyright}">&copy; 2026 BriefDrop. All rights reserved.</span>
+                <a th:href="@{/privacy}" class="hover:text-gray-900 transition-colors" th:text="#{footer.privacy}">Privacy</a>
+                <a th:href="@{/terms}" class="hover:text-gray-900 transition-colors" th:text="#{footer.terms}">Terms</a>
+                <a th:href="@{/contact}" class="hover:text-gray-900 transition-colors" th:text="#{footer.contact}">Contact</a>
+            </div>
+        </div>
+    </div>
+</footer>
+
 <!-- brandMark: 28x28 geometric logo + wordmark -->
 <a th:fragment="brandMark" th:href="@{/app/dashboard}"
    class="inline-flex items-center gap-2 select-none no-underline">

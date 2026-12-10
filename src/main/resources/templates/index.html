@@ -472,9 +472,9 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-gray-500">
                     <span th:text="#{footer.copyright}">&copy; 2026 BriefDrop. All rights reserved.</span>
-                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.privacy}">Privacy</a>
-                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.terms}">Terms</a>
-                    <a href="#" class="hover:text-gray-900 transition-colors" th:text="#{footer.contact}">Contact</a>
+                    <a th:href="@{/privacy}" class="hover:text-gray-900 transition-colors" th:text="#{footer.privacy}">Privacy</a>
+                    <a th:href="@{/terms}" class="hover:text-gray-900 transition-colors" th:text="#{footer.terms}">Terms</a>
+                    <a th:href="@{/contact}" class="hover:text-gray-900 transition-colors" th:text="#{footer.contact}">Contact</a>
                 </div>
             </div>
         </div>
