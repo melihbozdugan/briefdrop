@@ -5,7 +5,7 @@
   Usage from any page:
 
     <html lang="en" xmlns:th="http://www.thymeleaf.org">
-    <head th:replace="~{fragments/layout :: head('Page Title')}"></head>
+    <head th:replace="~{fragments/layout :: head('Page Title', '', '', false)}"></head>
     <body class="bg-[#FAFAF9] text-gray-900 antialiased">
         <header th:replace="~{fragments/layout :: appNav('dashboard', ${user})}"></header>
         <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
@@ -116,43 +116,43 @@
     <script th:replace="~{fragments/layout :: langScript}"></script>
 </th:block>
 
-<!-- head(title): internal and private pages — these must never be indexed -->
-<head th:fragment="head(title)">
+<!--
+  head(title[, description, path, indexable]): single head fragment for every page.
+  Private pages call it with the title only (description/path omitted => noindex).
+  Public pages also pass a translated description, a canonical path and indexable=true.
+-->
+<head th:fragment="head(title, description, path, indexable)">
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title th:text="${title} + ' — BriefDrop'">BriefDrop</title>
-    <meta name="robots" content="noindex, nofollow" />
+
+    <meta name="robots"
+          th:content="${indexable != null and indexable} ? 'index, follow' : 'noindex, nofollow'"
+          content="noindex, nofollow" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-    <th:block th:replace="~{fragments/layout :: headAssets}"></th:block>
-</head>
+    <meta name="description" th:if="${description != null and !description.isBlank()}"
+          th:content="${description}" content="BriefDrop" />
+    <link rel="canonical" th:if="${path != null and !path.isBlank()}"
+          th:href="|https://briefdrop.io${path}|" href="https://briefdrop.io/" />
 
-<!-- headPublic(titleKey, descriptionKey, path): indexable public page head with canonical, OpenGraph and Twitter Card -->
-<head th:fragment="headPublic(titleKey, descriptionKey, path)">
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title th:text="|${#messages.msg(titleKey)} — BriefDrop|">BriefDrop</title>
+    <th:block th:if="${indexable != null and indexable and path != null and !path.isBlank()}">
+        <!-- OpenGraph -->
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="BriefDrop" />
+        <meta property="og:title" th:content="${title} + ' — BriefDrop'" content="BriefDrop" />
+        <meta property="og:description" th:content="${description}" content="BriefDrop" />
+        <meta property="og:url" th:content="|https://briefdrop.io${path}|" content="https://briefdrop.io/" />
+        <meta property="og:image" content="https://briefdrop.io/images/og-image.jpg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
 
-    <meta name="description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
-    <meta name="robots" content="index, follow" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" th:href="|https://briefdrop.io${path}|" href="https://briefdrop.io/" />
-
-    <!-- OpenGraph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="BriefDrop" />
-    <meta property="og:title" th:content="|${#messages.msg(titleKey)} — BriefDrop|" content="BriefDrop" />
-    <meta property="og:description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
-    <meta property="og:url" th:content="|https://briefdrop.io${path}|" content="https://briefdrop.io/" />
-    <meta property="og:image" content="https://briefdrop.io/images/og-image.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" th:content="|${#messages.msg(titleKey)} — BriefDrop|" content="BriefDrop" />
-    <meta name="twitter:description" th:content="${#messages.msg(descriptionKey)}" content="BriefDrop" />
-    <meta name="twitter:image" content="https://briefdrop.io/images/og-image.jpg" />
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" th:content="${title} + ' — BriefDrop'" content="BriefDrop" />
+        <meta name="twitter:description" th:content="${description}" content="BriefDrop" />
+        <meta name="twitter:image" content="https://briefdrop.io/images/og-image.jpg" />
+    </th:block>
 
     <th:block th:replace="~{fragments/layout :: headAssets}"></th:block>
 </head>

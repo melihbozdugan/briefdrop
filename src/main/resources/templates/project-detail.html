@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${project.name})}"></head>
+<head th:replace="~{fragments/layout :: head(${project.name}, '', '', false)}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>
@@ -30,7 +30,7 @@
                 <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
                    class="text-sm text-gray-500 mt-1"
                    th:text="${(project.clientName != null and !project.clientName.isBlank() ? project.clientName : '') +
-                             (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' · ' : '') +
+                             (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' Ã‚Â· ' : '') +
                              (project.clientEmail != null and !project.clientEmail.isBlank() ? project.clientEmail : '')}">Client contact</p>
                 <div class="flex items-center gap-2 flex-wrap mt-2">
                     <span class="text-xs px-2 py-0.5 rounded-full font-medium border"

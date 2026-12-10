@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.linkPageTitle')})}"></head>
+<head th:replace="~{fragments/layout :: head(${#messages.msg('proj.linkPageTitle')}, '', '', false)}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('projects', ${user})}"></header>

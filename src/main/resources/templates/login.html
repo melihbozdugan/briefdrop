@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${#messages.msg('auth.signin')})}"></head>
+<head th:replace="~{fragments/layout :: head(${#messages.msg('auth.signin')}, '', '', false)}"></head>
 <body class="min-h-screen flex flex-col bg-[#FAFAF9] text-gray-900 antialiased">
 
     <main class="flex-1 flex items-center justify-center px-4 py-12">

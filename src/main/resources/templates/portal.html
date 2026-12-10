@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${project.name})}"></head>
+<head th:replace="~{fragments/layout :: head(${project.name}, '', '', false)}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header class="bg-white border-b border-gray-200">
@@ -37,7 +37,7 @@
 
         <div class="mb-6">
             <h1 class="text-2xl font-semibold tracking-tight" th:text="${project.name}">Project Name</h1>
-            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed — just fill in the details below.</p>
+            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed Ã¢â‚¬â€ just fill in the details below.</p>
 
             <div th:if="${agency.company != null or agency.phone != null}"
                  class="mt-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
@@ -81,7 +81,7 @@
                          th:classappend="${field.fieldType == 'FILE' ? 'bg-green-50' : (field.fieldType == 'PASSWORD' ? 'bg-amber-50' : (field.fieldType == 'URL' ? 'bg-teal-50' : (field.fieldType == 'NUMBER' ? 'bg-cyan-50' : 'bg-blue-50')))}">
                         <span class="text-xs font-bold"
                               th:classappend="${field.fieldType == 'FILE' ? 'text-green-700' : (field.fieldType == 'PASSWORD' ? 'text-amber-700' : (field.fieldType == 'URL' ? 'text-teal-700' : (field.fieldType == 'NUMBER' ? 'text-cyan-700' : 'text-blue-700')))}"
-                              th:text="${field.fieldType == 'FILE' ? '↑' : (field.fieldType == 'PASSWORD' ? '#' : (field.fieldType == 'URL' ? '↗' : (field.fieldType == 'NUMBER' ? '#' : 'T')))}">T</span>
+                              th:text="${field.fieldType == 'FILE' ? 'Ã¢â€ â€˜' : (field.fieldType == 'PASSWORD' ? '#' : (field.fieldType == 'URL' ? 'Ã¢â€ â€”' : (field.fieldType == 'NUMBER' ? '#' : 'T')))}">T</span>
                     </div>
                     <div class="min-w-0">
                         <label class="font-medium text-sm text-gray-900" th:text="${field.label}">Label</label>
@@ -123,7 +123,7 @@
                     <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
                          th:with="uf=${existingMap.get(field.id)}"
                          class="mb-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-gray-700"
-                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
+                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' Ã¢â‚¬â€ ' + #messages.msg('portal.replaceHint')}">
                         Uploaded file
                     </div>
                     <input type="file" th:name="${'file_' + field.id}"

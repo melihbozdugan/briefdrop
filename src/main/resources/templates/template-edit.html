@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${#messages.msg('tpl.editTitle')})}"></head>
+<head th:replace="~{fragments/layout :: head(${#messages.msg('tpl.editTitle')}, '', '', false)}"></head>
 <body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
 
     <header th:replace="~{fragments/layout :: appNav('templates', ${user})}"></header>
