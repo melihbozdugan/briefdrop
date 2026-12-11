@@ -1,0 +1,104 @@
+package com.example.briefdrop;
+
+import com.example.briefdrop.entity.FormField;
+import com.example.briefdrop.entity.Project;
+import com.example.briefdrop.entity.Template;
+import com.example.briefdrop.entity.User;
+import com.example.briefdrop.repository.ProjectRepository;
+import com.example.briefdrop.repository.TemplateRepository;
+import com.example.briefdrop.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Renders the public magic-link portal through the real Thymeleaf engine to
+ * guarantee the file upload control is localised and no mojibake leaks out.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class PortalRenderTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private TemplateRepository templateRepository;
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    private Project project;
+
+    @BeforeEach
+    void seedData() {
+        projectRepository.deleteAll();
+        templateRepository.deleteAll();
+        userRepository.deleteAll();
+
+        User user = userRepository.save(new User("agency@briefdrop.test", "{noop}secret", "Agency Owner"));
+
+        Template template = new Template();
+        template.setUser(user);
+        template.setName("Portal Checklist");
+        template.setAdhoc(true);
+
+        FormField fileField = new FormField();
+        fileField.setTemplate(template);
+        fileField.setLabel("Logo files");
+        fileField.setFieldType("FILE");
+        fileField.setRequired(true);
+        fileField.setSortOrder(0);
+        template.getFields().add(fileField);
+
+        FormField textField = new FormField();
+        textField.setTemplate(template);
+        textField.setLabel("Brand notes");
+        textField.setFieldType("TEXT");
+        textField.setRequired(false);
+        textField.setSortOrder(1);
+        template.getFields().add(textField);
+        templateRepository.save(template);
+
+        Project seeded = new Project();
+        seeded.setUser(user);
+        seeded.setTemplate(template);
+        seeded.setName("Acme Portal");
+        seeded.setStatus("IN_PROGRESS");
+        project = projectRepository.save(seeded);
+    }
+
+    @Test
+    void portalRendersLocalisedUploadButton() throws Exception {
+        mockMvc.perform(get("/portal/" + project.getMagicToken())
+                        .header("Accept-Language", "en-US"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Acme Portal")))
+                .andExpect(content().string(containsString("Choose File")))
+                .andExpect(content().string(containsString("No file chosen")))
+                .andExpect(content().string(not(containsString("Ã"))))
+                .andExpect(content().string(not(containsString("â€"))));
+    }
+
+    @Test
+    void portalRendersTurkishUploadButton() throws Exception {
+        mockMvc.perform(get("/portal/" + project.getMagicToken()).param("lang", "tr"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dosya Seç")))
+                .andExpect(content().string(containsString("Dosya seçilmedi")));
+    }
+}
