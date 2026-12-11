@@ -82,6 +82,11 @@
     <style>
         :root { color-scheme: light; }
 
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+
         body {
             font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
             background-color: #FAFAF9;
@@ -151,7 +156,7 @@
     </a>
 
     <!-- Navbar -->
-    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
+    <header data-bd-mobile-nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
         <div class="max-w-6xl mx-auto px-4 sm:px-6">
             <div class="h-16 flex items-center justify-between gap-4">
 
@@ -163,48 +168,57 @@
 
                 <!-- Desktop navigation -->
                 <nav class="hidden md:flex items-center gap-1" aria-label="Main">
-                    <a th:href="@{/#how-it-works}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.howItWorks}">How it works</a>
-                    <a th:href="@{/#features}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.features}">Features</a>
-                    <a th:href="@{/#pricing}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.pricing}">Pricing</a>
+                    <a th:href="@{/#how-it-works}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.howItWorks}">How it works</a>
+                    <a th:href="@{/#features}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.features}">Features</a>
+                    <a th:href="@{/#pricing}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
                 </nav>
 
                 <!-- Desktop actions -->
                 <div class="hidden md:flex items-center gap-2 shrink-0">
                     <div th:replace="~{fragments/layout :: langSwitch}"></div>
-                    <a th:href="@{/login}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors" th:text="#{nav.login}">Sign in</a>
-                    <a th:href="@{/register}" class="bd-btn-primary" th:text="#{nav.signup}">Start free</a>
+                    <a th:href="@{/login}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
+                    <a th:href="@{/register}" class="bd-btn-primary whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
                 </div>
 
-                <!-- Mobile menu -->
+                <!-- Mobile controls -->
                 <div class="flex items-center gap-2 md:hidden">
-                    <a th:href="@{/register}" class="bd-btn-primary hidden sm:inline-flex text-xs px-3 py-2" th:text="#{nav.signup}">Start free</a>
-                    <details class="relative">
-                        <summary class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 cursor-pointer"
-                                 th:attr="aria-label=#{nav.menu}">
-                            <i class="ph ph-list text-xl" aria-hidden="true"></i>
-                        </summary>
-                        <div class="absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white p-3 shadow-xl">
-                            <nav class="flex flex-col" aria-label="Mobile">
-                                <a th:href="@{/#how-it-works}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.howItWorks}">How it works</a>
-                                <a th:href="@{/#features}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.features}">Features</a>
-                                <a th:href="@{/#pricing}" class="rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50" th:text="#{nav.pricing}">Pricing</a>
-                            </nav>
-                            <div class="my-3 border-t border-gray-200"></div>
-                            <div class="flex items-center justify-between gap-3 px-1">
-                                <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
-                                <div th:replace="~{fragments/layout :: langSwitch}"></div>
-                            </div>
-                            <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
-                                <a th:href="@{/register}" class="bd-btn-primary w-full" th:text="#{nav.signup}">Start free</a>
-                                <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700" th:text="#{nav.login}">Sign in</a>
-                            </div>
-                        </div>
-                    </details>
+                    <a th:href="@{/register}" class="bd-btn-primary hidden sm:inline-flex text-xs px-3 py-2 whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
+                    <button type="button" data-bd-mobile-toggle
+                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                            aria-expanded="false" aria-controls="bd-index-mobile-menu"
+                            th:attr="aria-label=#{nav.menu}">
+                        <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                        <svg data-bd-icon-close class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
                 </div>
 
             </div>
+
+            <!-- Mobile panel -->
+            <div id="bd-index-mobile-menu" data-bd-mobile-panel class="hidden md:hidden border-t border-gray-200 py-3">
+                <nav class="flex flex-col" aria-label="Mobile">
+                    <a th:href="@{/#how-it-works}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.howItWorks}">How it works</a>
+                    <a th:href="@{/#features}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.features}">Features</a>
+                    <a th:href="@{/#pricing}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
+                </nav>
+                <div class="my-3 border-t border-gray-200"></div>
+                <div class="flex items-center justify-between gap-3 px-1">
+                    <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
+                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
+                </div>
+                <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
+                    <a th:href="@{/register}" class="bd-btn-primary w-full whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
+                    <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
+                </div>
+            </div>
         </div>
     </header>
+
+    <script th:replace="~{fragments/layout :: mobileNavScript}"></script>
 
     <main id="main">
 

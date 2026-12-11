@@ -30,6 +30,11 @@
     <style>
         :root { color-scheme: light; }
 
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+
         body {
             font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
             background-color: #FAFAF9;
@@ -172,6 +177,46 @@
     }
 </script>
 
+<!-- mobileNavScript: wires any [data-bd-mobile-nav] header toggle (open/close, aria-expanded, auto-close) -->
+<script th:fragment="mobileNavScript">
+    document.querySelectorAll('[data-bd-mobile-nav]').forEach(function (root) {
+        var button = root.querySelector('[data-bd-mobile-toggle]');
+        var panel = root.querySelector('[data-bd-mobile-panel]');
+        if (!button || !panel) {
+            return;
+        }
+        var iconOpen = button.querySelector('[data-bd-icon-open]');
+        var iconClose = button.querySelector('[data-bd-icon-close]');
+
+        function setOpen(open) {
+            panel.classList.toggle('hidden', !open);
+            button.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (iconOpen) {
+                iconOpen.classList.toggle('hidden', open);
+            }
+            if (iconClose) {
+                iconClose.classList.toggle('hidden', !open);
+            }
+        }
+
+        button.addEventListener('click', function () {
+            setOpen(panel.classList.contains('hidden'));
+        });
+
+        panel.querySelectorAll('a[href]').forEach(function (link) {
+            link.addEventListener('click', function () {
+                setOpen(false);
+            });
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                setOpen(false);
+            }
+        });
+    });
+</script>
+
 <!-- langSwitch: compact EN | TR toggle, active language highlighted -->
 <div th:fragment="langSwitch"
      class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5"
@@ -189,20 +234,52 @@
 </div>
 
 <!-- docNav: public header for static/legal pages -->
-<header th:fragment="docNav" class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
+<header th:fragment="docNav" data-bd-mobile-nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
         <div class="h-16 flex items-center justify-between gap-4">
             <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
                 <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
                 <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
             </a>
-            <div class="flex items-center gap-2 sm:gap-3">
-                <a th:href="@{/}" class="hidden sm:inline-flex px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
+            <div class="hidden md:flex items-center gap-2 sm:gap-3 shrink-0">
+                <a th:href="@{/}" class="inline-flex px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
                    th:text="#{legal.backHome}">Back to home</a>
                 <div th:replace="~{fragments/layout :: langSwitch}"></div>
             </div>
+            <button type="button" data-bd-mobile-toggle
+                    class="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                    aria-expanded="false" aria-controls="bd-doc-mobile-menu"
+                    th:attr="aria-label=#{nav.menu}">
+                <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+                <svg data-bd-icon-close class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Mobile panel -->
+        <div id="bd-doc-mobile-menu" data-bd-mobile-panel class="hidden md:hidden border-t border-gray-200 py-3">
+            <nav class="flex flex-col" aria-label="Mobile">
+                <a th:href="@{/}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{legal.backHome}">Back to home</a>
+                <a th:href="@{/privacy}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{footer.privacy}">Privacy</a>
+                <a th:href="@{/terms}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{footer.terms}">Terms</a>
+                <a th:href="@{/contact}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{footer.contact}">Contact</a>
+            </nav>
+            <div class="my-3 border-t border-gray-200"></div>
+            <div class="flex items-center justify-between gap-3 px-1">
+                <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
+                <div th:replace="~{fragments/layout :: langSwitch}"></div>
+            </div>
+            <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
+                <a th:href="@{/register}" class="bd-btn-primary w-full whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
+                <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
+            </div>
         </div>
     </div>
+
+    <script th:replace="~{fragments/layout :: mobileNavScript}"></script>
 </header>
 
 <!-- siteFooter: shared footer for public/legal pages -->
@@ -234,7 +311,7 @@
 </a>
 
 <!-- appNav(activePage, user) -->
-<header th:fragment="appNav(activePage, user)" class="bg-white border-b border-gray-200">
+<header th:fragment="appNav(activePage, user)" data-bd-mobile-nav class="bg-white border-b border-gray-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
         <div class="h-14 flex items-center justify-between gap-6">
 
@@ -243,7 +320,7 @@
                 <div th:replace="~{fragments/layout :: brandMark}"></div>
 
                 <!-- Center/left: primary navigation -->
-                <nav class="flex items-center gap-1" aria-label="Main">
+                <nav class="hidden md:flex items-center gap-1" aria-label="Main">
                     <a th:href="@{/app/dashboard}"
                        class="px-3 py-1.5 rounded-md text-sm transition-colors"
                        th:classappend="${activePage == 'dashboard' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
@@ -264,11 +341,11 @@
             </div>
 
             <!-- Right: language + notifications + account + logout -->
-            <div class="flex items-center gap-3 sm:gap-4 shrink-0">
-                <div th:replace="~{fragments/layout :: langSwitch}"></div>
+            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+                <div class="hidden md:block" th:replace="~{fragments/layout :: langSwitch}"></div>
 
                 <div th:if="${user != null}" class="flex items-center gap-3 sm:gap-4 shrink-0">
-                <span class="hidden sm:inline truncate max-w-[220px] text-sm text-gray-500"
+                <span class="hidden md:inline truncate max-w-[220px] text-sm text-gray-500"
                       th:text="${user.email}">you@example.com</span>
 
                 <!-- Notification bell -->
@@ -328,7 +405,7 @@
                     </div>
                 </div>
 
-                <form th:action="@{/logout}" method="post" class="inline">
+                <form th:action="@{/logout}" method="post" class="hidden md:inline">
                     <button type="submit"
                             class="px-3 py-1.5 rounded-md text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
                         th:text="#{app.logout}">
@@ -336,9 +413,56 @@
                     </button>
                 </form>
                 </div>
+
+                <button type="button" data-bd-mobile-toggle
+                        class="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                        aria-expanded="false" aria-controls="bd-app-mobile-menu"
+                        th:attr="aria-label=#{nav.menu}">
+                    <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg data-bd-icon-close class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+            <!-- Mobile panel -->
+            <div id="bd-app-mobile-menu" data-bd-mobile-panel class="hidden md:hidden border-t border-gray-200 py-3">
+                <nav class="flex flex-col gap-0.5" aria-label="Mobile">
+                    <a th:href="@{/app/dashboard}"
+                       class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
+                       th:classappend="${activePage == 'dashboard' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
+                       th:text="#{app.dashboard}">Dashboard</a>
+                    <a th:href="@{/app/projects}"
+                       class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
+                       th:classappend="${activePage == 'projects' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
+                       th:text="#{app.projects}">Projects</a>
+                    <a th:href="@{/app/templates}"
+                       class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
+                       th:classappend="${activePage == 'templates' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
+                       th:text="#{app.templates}">Templates</a>
+                    <a th:href="@{/app/billing}"
+                       class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
+                       th:classappend="${activePage == 'billing' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
+                       th:text="#{app.billing}">Billing</a>
+                </nav>
+                <div class="my-3 border-t border-gray-200"></div>
+                <div class="flex items-center justify-between gap-3 px-1">
+                    <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
+                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
+                </div>
+                <div th:if="${user != null}" class="mt-4 space-y-2 border-t border-gray-200 pt-3">
+                    <p class="truncate px-1 text-xs text-gray-500" th:text="${user.email}">you@example.com</p>
+                    <form th:action="@{/logout}" method="post">
+                        <button type="submit"
+                                class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer whitespace-nowrap"
+                                th:text="#{app.logout}">Log out</button>
+                    </form>
+                </div>
             </div>
 
-        </div>
     </div>
 
     <script>
@@ -385,6 +509,8 @@
             });
         })();
     </script>
+
+    <script th:replace="~{fragments/layout :: mobileNavScript}"></script>
 </header>
 
 </body>
