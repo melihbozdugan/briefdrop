@@ -37,7 +37,7 @@
 
         <div class="mb-6">
             <h1 class="text-2xl font-semibold tracking-tight" th:text="${project.name}">Project Name</h1>
-            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed Ã¢â‚¬â€ just fill in the details below.</p>
+            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed — just fill in the details below.</p>
 
             <div th:if="${agency.company != null or agency.phone != null}"
                  class="mt-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
@@ -77,12 +77,14 @@
 
             <div th:each="field : ${fields}" class="bd-card p-5">
                 <div class="flex items-center gap-2 mb-3">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-50' : (field.fieldType == 'PASSWORD' ? 'bg-amber-50' : (field.fieldType == 'URL' ? 'bg-teal-50' : (field.fieldType == 'NUMBER' ? 'bg-cyan-50' : 'bg-blue-50')))}">
-                        <span class="text-xs font-bold"
-                              th:classappend="${field.fieldType == 'FILE' ? 'text-green-700' : (field.fieldType == 'PASSWORD' ? 'text-amber-700' : (field.fieldType == 'URL' ? 'text-teal-700' : (field.fieldType == 'NUMBER' ? 'text-cyan-700' : 'text-blue-700')))}"
-                              th:text="${field.fieldType == 'FILE' ? 'Ã¢â€ â€˜' : (field.fieldType == 'PASSWORD' ? '#' : (field.fieldType == 'URL' ? 'Ã¢â€ â€”' : (field.fieldType == 'NUMBER' ? '#' : 'T')))}">T</span>
-                    </div>
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-50">
+                    <svg th:if="${field.fieldType == 'FILE'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <svg th:if="${field.fieldType == 'PASSWORD'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <svg th:if="${field.fieldType == 'URL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                    <svg th:if="${field.fieldType == 'NUMBER'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
+                    <svg th:if="${field.fieldType == 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    <svg th:if="${field.fieldType != 'FILE' and field.fieldType != 'PASSWORD' and field.fieldType != 'URL' and field.fieldType != 'NUMBER' and field.fieldType != 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+                </div>
                     <div class="min-w-0">
                         <label class="font-medium text-sm text-gray-900" th:text="${field.label}">Label</label>
                         <span th:if="${field.required}" class="text-red-600 text-xs ml-1" aria-hidden="true">*</span>
@@ -123,14 +125,24 @@
                     <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
                          th:with="uf=${existingMap.get(field.id)}"
                          class="mb-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-gray-700"
-                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' Ã¢â‚¬â€ ' + #messages.msg('portal.replaceHint')}">
+                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
                         Uploaded file
                     </div>
-                    <input type="file" th:name="${'file_' + field.id}"
-                           th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes},data-file-type-error=#{portal.errorFileType},data-file-size-error=#{portal.errorFileSize}"
-                           class="block w-full text-sm text-gray-700 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-teal-700 file:text-white hover:file:bg-teal-800 file:cursor-pointer cursor-pointer rounded-md border border-gray-300 bg-white"
-                           th:required="${field.required and !existingMap.containsKey(field.id)}">
-                    <p class="file-error hidden mt-2 text-xs text-red-600"></p>
+                    <div class="file-field">
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <input type="file" th:id="${'file_' + field.id}" th:name="${'file_' + field.id}"
+                                   th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes},data-file-type-error=#{portal.errorFileType},data-file-size-error=#{portal.errorFileSize}"
+                                   class="sr-only"
+                                   th:required="${field.required and !existingMap.containsKey(field.id)}">
+                            <label th:for="${'file_' + field.id}"
+                                   class="inline-flex items-center gap-2 rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 transition-colors cursor-pointer">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                <span th:text="#{portal.chooseFile}">Choose File</span>
+                            </label>
+                            <span class="file-name text-xs text-gray-500" th:text="#{portal.noFileChosen}">No file chosen</span>
+                        </div>
+                        <p class="file-error hidden mt-2 text-xs text-red-600"></p>
+                    </div>
                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
                          class="mt-2 text-xs text-green-700 flex items-center gap-2">
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -179,12 +191,19 @@
         (function () {
             var inputs = document.querySelectorAll('input[type="file"]');
             inputs.forEach(function (input) {
+                var initialContainer = input.closest('.file-field');
+                var initialNameEl = initialContainer ? initialContainer.querySelector('.file-name') : null;
+                var emptyLabel = initialNameEl ? initialNameEl.textContent : '';
                 input.addEventListener('change', function () {
-                    var container = input.parentNode;
+                    var container = input.closest('.file-field');
                     var errorEl = container ? container.querySelector('.file-error') : null;
+                    var nameEl = container ? container.querySelector('.file-name') : null;
 
                     function showError(message) {
                         input.value = '';
+                        if (nameEl) {
+                            nameEl.textContent = emptyLabel;
+                        }
                         if (errorEl) {
                             errorEl.textContent = message;
                             errorEl.classList.remove('hidden');
@@ -202,11 +221,17 @@
 
                     var files = input.files;
                     if (!files || files.length === 0) {
+                        if (nameEl) {
+                            nameEl.textContent = emptyLabel;
+                        }
                         return;
                     }
 
                     var file = files[0];
                     var fileName = file.name || '';
+                    if (nameEl) {
+                        nameEl.textContent = fileName || emptyLabel;
+                    }
                     var dot = fileName.lastIndexOf('.');
                     var ext = dot >= 0 ? fileName.substring(dot).toLowerCase() : '';
 

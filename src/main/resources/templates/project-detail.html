@@ -30,7 +30,7 @@
                 <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
                    class="text-sm text-gray-500 mt-1"
                    th:text="${(project.clientName != null and !project.clientName.isBlank() ? project.clientName : '') +
-                             (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' Ã‚Â· ' : '') +
+                             (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' · ' : '') +
                              (project.clientEmail != null and !project.clientEmail.isBlank() ? project.clientEmail : '')}">Client contact</p>
                 <div class="flex items-center gap-2 flex-wrap mt-2">
                     <span class="text-xs px-2 py-0.5 rounded-full font-medium border"
