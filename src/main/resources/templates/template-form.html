@@ -56,9 +56,10 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                             <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldDesc}">Description / Hint</label>
-                                <input type="text" name="fieldDesc" th:placeholder="#{tpl.fieldDescPlaceholder}" placeholder="Explain what you need from the client"
+                                <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldDesc}">Description / AI Rule (Optional)</label>
+                                <input type="text" name="fieldDesc" th:placeholder="#{tpl.fieldDescPlaceholder}" placeholder="Optional: tell AI exactly what to check"
                                        class="bd-input !py-2.5 !text-sm">
+                                <p class="mt-1 text-[11px] text-gray-500" th:text="#{tpl.fieldDescHint}">Leave this empty and AI only checks that the submission matches the field label.</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.fieldPlaceholder}">Placeholder (shown in input)</label>

@@ -44,22 +44,24 @@ public class OpenAiCompatibleAiClient implements AiClient {
                 + "Write the values of \"feedback\" and \"suggestedEmailMessage\" in natural, professional English.";
     }
 
-    private String verificationSystemPrompt(String language) {
+    String verificationSystemPrompt(String language) {
         if (AiLanguage.isTurkish(language)) {
-            return "Sen bir brief denetleme asistanısın. "
-                    + "Alan başlığı (fieldLabel) ve açıklaması (fieldDescription) net ve anlamlıysa sıkı içerik denetimi yap. "
-                    + "Alan başlığı/açıklaması belirsiz, çok genel veya anlamsızsa (örn. \"asdf\", \"dosya 1\", \"test\") "
-                    + "müşteriyi haksız yere reddetme; yalnızca temel sağlamlık kontrolü yap: metin/dosya boş değilse APPROVED döndür "
-                    + "ve feedback içine mutlaka \"Alan açıklaması içerik denetimi için yeterince net olmadığından yalnızca temel format kontrolü yapıldı.\" notunu yaz. "
-                    + "Tüm yanıtı (başlıklar, özet, eksikler ve öneriler dahil) doğal ve profesyonel Türkçe yaz; JSON anahtar adlarını değiştirme. "
+            return "Sen bir brief denetleme asistanısın. İki mod vardır. "
+                    + "(1) Alan açıklaması/AI kuralı boşsa kullanıcı özel bir kural yazmamıştır. "
+                    + "Kendi kafandan katı gereksinimler uydurma (ör. şeffaf arka plan, belirli çözünürlük, teslim tarihi, imza gibi istenmemiş şartlar yüzünden reddetme). "
+                    + "Yalnızca yüklenen dosya/metnin alan başlığıyla (Field Label) mantıksal olarak uyumlu, okunabilir ve geçerli olup olmadığını kontrol et. "
+                    + "Tamamen alakasız belge, boş içerik veya bozuk/okunamayan dosya varsa uyar; başlığa uygunsa onayla. "
+                    + "(2) Alan açıklaması/AI kuralı doluysa hem alan başlığını hem de kullanıcının yazdığı açıklama/kuralları sıkı biçimde denetle ve eksik/hatalı şartları net biçimde bildir. "
+                    + "Tüm yanıtı doğal ve profesyonel Türkçe yaz; JSON anahtar adlarını değiştirme. "
                     + jsonInstruction(language);
         }
-        return "You are a brief review assistant. "
-                + "When the field label (fieldLabel) and description (fieldDescription) are clear and meaningful, perform a strict content review. "
-                + "When the label/description is vague, too generic or meaningless (e.g. \"asdf\", \"file 1\", \"test\"), "
-                + "do not reject the client unfairly; only run a basic sanity check: if the text/file is not empty, return APPROVED "
-                + "and make sure the feedback contains the note \"Because the field description is not clear enough for a content review, only a basic format check was performed.\" "
-                + "Write the entire response (headings, summary, gaps and suggestions included) in natural, professional English; do not change JSON key names. "
+        return "You are a brief review assistant. There are two modes. "
+                + "(1) When the field description/AI rule is empty, the user has not written any custom rule. "
+                + "Do not invent strict requirements of your own (for example, do not reject because of unrequested transparent background, specific resolution, deadline or signature requirements). "
+                + "Only check whether the uploaded file/text is logically consistent with the field label, readable and valid. "
+                + "Warn about a completely unrelated document, empty content or a corrupt/unreadable file; approve it when it matches the label. "
+                + "(2) When the field description/AI rule is filled in, strictly enforce both the field label and the description/rules the user wrote, and clearly report missing or incorrect requirements. "
+                + "Write the entire response in natural, professional English; do not change JSON key names. "
                 + jsonInstruction(language);
     }
 
@@ -221,16 +223,51 @@ public class OpenAiCompatibleAiClient implements AiClient {
         return trimmed;
     }
 
-    private String buildVerificationPrompt(String fieldLabel, String fieldDescription, String fieldType,
-                                           String contentLabel, String content, String fileName, String language) {
+    String buildVerificationPrompt(String fieldLabel, String fieldDescription, String fieldType,
+                                   String contentLabel, String content, String fileName, String language) {
+        boolean hasCustomRules = fieldDescription != null && !fieldDescription.isBlank();
+        String description = hasCustomRules
+                ? fieldDescription.trim()
+                : AiLanguage.pick(language, "(özel kural verilmedi)", "(no custom rule provided)");
+
         StringBuilder sb = new StringBuilder();
         sb.append(AiLanguage.pick(language, "Alan: ", "Field: ")).append(nullToEmpty(fieldLabel)).append('\n');
-        sb.append(AiLanguage.pick(language, "Açıklama: ", "Description: ")).append(nullToEmpty(fieldDescription)).append('\n');
+        sb.append(AiLanguage.pick(language, "Açıklama: ", "Description: ")).append(description).append('\n');
         sb.append(AiLanguage.pick(language, "Alan tipi: ", "Field type: ")).append(nullToEmpty(fieldType)).append('\n');
         sb.append(AiLanguage.pick(language, "Dosya adı: ", "File name: ")).append(nullToEmpty(fileName)).append('\n');
         sb.append(contentLabel).append(":\n").append(nullToEmpty(content)).append('\n');
+        sb.append('\n').append(hasCustomRules
+                ? strictRuleInstruction(language)
+                : basicRuleInstruction(language));
         sb.append('\n').append(jsonInstruction(language));
         return sb.toString();
+    }
+
+    /**
+     * Used when the field has no description: the user did not ask for any special
+     * requirement, so the model must not invent one.
+     */
+    private String basicRuleInstruction(String language) {
+        if (AiLanguage.isTurkish(language)) {
+            return "Kullanıcı özel bir kural yazmamıştır. Kendi kafandan katı gereksinimler uydurma; "
+                    + "yalnızca alan başlığıyla mantıksal uyumu, okunabilirliği ve geçerliliği kontrol et. "
+                    + "Başlığa uygunsa onayla; yalnızca tamamen alakasız, boş veya bozuk/okunamayan içerikte uyar.";
+        }
+        return "The user did not write any custom rule. Do not invent strict requirements; "
+                + "only check logical consistency with the field label, readability and validity. "
+                + "Approve it when it matches the label; warn only for completely unrelated, empty or corrupt/unreadable content.";
+    }
+
+    /**
+     * Used when the field description is filled in: treat it as a hard rule set.
+     */
+    private String strictRuleInstruction(String language) {
+        if (AiLanguage.isTurkish(language)) {
+            return "Kullanıcı özel kurallar yazmıştır. Alan başlığını ve yukarıdaki açıklama/kuralları "
+                    + "birlikte sıkı biçimde denetle; eksik veya hatalı şartları net biçimde bildir.";
+        }
+        return "The user provided custom rules. Strictly enforce both the field label and the description/rules above; "
+                + "clearly report any missing or incorrect requirements.";
     }
 
     private Map<String, Object> message(String role, String content) {

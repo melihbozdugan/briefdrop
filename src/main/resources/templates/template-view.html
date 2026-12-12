@@ -36,7 +36,7 @@
                     </div>
                     <div class="flex-1 min-w-0">
                         <p class="text-sm font-medium text-gray-900" th:text="${field.label}">Label</p>
-                        <p class="text-xs text-gray-500 mt-0.5" th:text="${field.description}">Desc</p>
+                        <p th:if="${field.description != null and !field.description.isEmpty()}" class="text-xs text-gray-500 mt-0.5" th:text="${field.description}">Desc</p>
                     </div>
                     <span class="text-[11px] text-gray-400 font-mono uppercase tracking-wide shrink-0" th:text="${field.fieldType}">TYPE</span>
                 </div>
