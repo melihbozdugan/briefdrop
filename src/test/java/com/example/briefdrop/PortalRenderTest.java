@@ -90,6 +90,8 @@ class PortalRenderTest {
                 .andExpect(content().string(containsString("Acme Portal")))
                 .andExpect(content().string(containsString("Choose File")))
                 .andExpect(content().string(containsString("No file chosen")))
+                .andExpect(content().string(containsString("data-bd-mobile-lang")))
+                .andExpect(content().string(not(containsString("/app/billing"))))
                 .andExpect(content().string(not(containsString("Ã"))))
                 .andExpect(content().string(not(containsString("â€"))));
     }

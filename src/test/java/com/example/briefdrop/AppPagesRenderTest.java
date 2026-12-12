@@ -20,11 +20,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -101,7 +105,25 @@ class AppPagesRenderTest {
         mockMvc.perform(get("/app/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<body")))
+                .andExpect(content().string(not(containsString("/app/billing"))))
                 .andExpect(content().string(containsString("</body>")));
+    }
+
+    @Test
+    void dashboardMobileLanguageSwitchSitsOutsideMenuPanel() throws Exception {
+        String html = mockMvc.perform(get("/app/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int panelStart = html.indexOf("data-bd-mobile-panel");
+        int headerEnd = html.lastIndexOf("</header>");
+        assertTrue(panelStart > 0 && headerEnd > panelStart);
+
+        String panel = html.substring(panelStart, headerEnd);
+        assertFalse(panel.contains("aria-label=\"Language\""),
+                "The language switch must not be duplicated inside the mobile menu panel");
+        assertTrue(html.substring(0, panelStart).contains("data-bd-mobile-lang"),
+                "The language switch must live in the mobile header bar");
     }
 
     @Test
@@ -110,7 +132,15 @@ class AppPagesRenderTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<body")))
                 .andExpect(content().string(containsString("Acme Rebrand")))
+                .andExpect(content().string(not(containsString("/app/billing"))))
                 .andExpect(content().string(containsString("</body>")));
+    }
+
+    @Test
+    void billingRedirectsToDashboardWhenPricingIsHidden() throws Exception {
+        mockMvc.perform(get("/app/billing"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/app/dashboard"));
     }
 
     @Test

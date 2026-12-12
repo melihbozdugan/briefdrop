@@ -9,6 +9,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,7 +34,28 @@ class PublicPagesRenderTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("https://briefdrop.io/")))
                 .andExpect(content().string(containsString("\"@type\": \"SoftwareApplication\"")))
-                .andExpect(content().string(containsString("twitter:card")));
+                .andExpect(content().string(containsString("twitter:card")))
+                .andExpect(content().string(not(containsString("id=\"pricing\""))))
+                .andExpect(content().string(not(containsString("/#pricing"))))
+                .andExpect(content().string(not(containsString(">Pricing<"))))
+                .andExpect(content().string(not(containsString("\"offers\""))));
+    }
+
+    @Test
+    void landingMobileLanguageSwitchSitsOutsideMenuPanel() throws Exception {
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int panelStart = html.indexOf("data-bd-mobile-panel");
+        int headerEnd = html.lastIndexOf("</header>");
+        assertTrue(panelStart > 0 && headerEnd > panelStart);
+
+        String panel = html.substring(panelStart, headerEnd);
+        assertFalse(panel.contains("aria-label=\"Language\""),
+                "The language switch must not be duplicated inside the mobile menu panel");
+        assertTrue(html.substring(0, panelStart).contains("data-bd-mobile-lang"),
+                "The language switch must live in the mobile header bar");
     }
 
     @Test

@@ -26,7 +26,7 @@
     <meta name="twitter:image" content="https://briefdrop.io/images/og-image.jpg">
 
     <!-- Structured data: SoftwareApplication -->
-    <script type="application/ld+json">
+    <script type="application/ld+json" th:inline="javascript">
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
@@ -35,12 +35,12 @@
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "image": "https://briefdrop.io/images/og-image.jpg",
-      "description": "AI-verified client file and brief collection platform via magic links for agencies and freelancers.",
+      "description": "AI-verified client file and brief collection platform via magic links for agencies and freelancers."/*[# th:if="${pricingVisible}"]*/,
       "offers": {
         "@type": "Offer",
         "price": "0",
         "priceCurrency": "USD"
-      }
+      }/*[/]*/
     }
     </script>
 
@@ -85,6 +85,8 @@
         html {
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%;
+            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         body {
@@ -93,6 +95,15 @@
             color: #111827;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+            overflow-x: clip;
+        }
+
+        /* Navbar controls: remove double-tap delay and tap highlight on mobile */
+        header a,
+        header button {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .bd-card {
@@ -158,19 +169,19 @@
     <!-- Navbar -->
     <header data-bd-mobile-nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
         <div class="max-w-6xl mx-auto px-4 sm:px-6">
-            <div class="h-16 flex items-center justify-between gap-4">
+            <div class="h-16 flex items-center justify-between gap-3 sm:gap-4">
 
                 <!-- Brand -->
                 <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
                     <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
-                    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                    <span class="text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
                 </a>
 
                 <!-- Desktop navigation -->
-                <nav class="hidden md:flex items-center gap-1" aria-label="Main">
+                <nav class="hidden md:flex items-center gap-1 flex-nowrap" aria-label="Main">
                     <a th:href="@{/#how-it-works}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.howItWorks}">How it works</a>
                     <a th:href="@{/#features}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.features}">Features</a>
-                    <a th:href="@{/#pricing}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
+                    <a th:if="${pricingVisible}" th:href="@{/#pricing}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
                 </nav>
 
                 <!-- Desktop actions -->
@@ -181,10 +192,11 @@
                 </div>
 
                 <!-- Mobile controls -->
-                <div class="flex items-center gap-2 md:hidden">
+                <div class="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
                     <a th:href="@{/register}" class="bd-btn-primary hidden sm:inline-flex text-xs px-3 py-2 whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
+                    <div data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
                     <button type="button" data-bd-mobile-toggle
-                            class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                             aria-expanded="false" aria-controls="bd-index-mobile-menu"
                             th:attr="aria-label=#{nav.menu}">
                         <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -203,13 +215,8 @@
                 <nav class="flex flex-col" aria-label="Mobile">
                     <a th:href="@{/#how-it-works}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.howItWorks}">How it works</a>
                     <a th:href="@{/#features}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.features}">Features</a>
-                    <a th:href="@{/#pricing}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
+                    <a th:if="${pricingVisible}" th:href="@{/#pricing}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{nav.pricing}">Pricing</a>
                 </nav>
-                <div class="my-3 border-t border-gray-200"></div>
-                <div class="flex items-center justify-between gap-3 px-1">
-                    <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
-                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
-                </div>
                 <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
                     <a th:href="@{/register}" class="bd-btn-primary w-full whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
                     <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
@@ -410,7 +417,7 @@
         </section>
 
         <!-- Pricing -->
-        <section id="pricing" class="border-y border-gray-200 bg-white py-16 sm:py-24">
+        <section id="pricing" th:if="${pricingVisible}" class="border-y border-gray-200 bg-white py-16 sm:py-24">
             <div class="max-w-6xl mx-auto px-4 sm:px-6">
                 <!-- TODO: Future currency selector placement (top-left of pricing section) -->
                 <div class="max-w-2xl">

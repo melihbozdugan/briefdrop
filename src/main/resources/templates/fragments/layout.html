@@ -33,6 +33,8 @@
         html {
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%;
+            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         body {
@@ -41,6 +43,15 @@
             color: #111827;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+            overflow-x: clip;
+        }
+
+        /* Navbar controls: remove double-tap delay and tap highlight on mobile */
+        header a,
+        header button {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
 
         /* Card */
@@ -219,24 +230,24 @@
 
 <!-- langSwitch: compact EN | TR toggle, active language highlighted -->
 <div th:fragment="langSwitch"
-     class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5"
+     class="flex shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5"
      role="group" aria-label="Language">
     <a href="?lang=en"
        onclick="return bdSetLang(event, 'en')"
        th:classappend="${#locale.language == 'en' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
        th:attr="aria-current=${#locale.language == 'en' ? 'true' : 'false'}"
-       class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">EN</a>
+       class="inline-flex min-h-[34px] min-w-[30px] items-center justify-center rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors">EN</a>
     <a href="?lang=tr"
        onclick="return bdSetLang(event, 'tr')"
        th:classappend="${#locale.language == 'tr' ? 'bg-white text-teal-700 shadow-sm' : 'text-gray-500 hover:text-gray-900'}"
        th:attr="aria-current=${#locale.language == 'tr' ? 'true' : 'false'}"
-       class="inline-flex items-center justify-center rounded-md px-2 py-1 text-xs font-semibold transition-colors">TR</a>
+       class="inline-flex min-h-[34px] min-w-[30px] items-center justify-center rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors">TR</a>
 </div>
 
 <!-- docNav: public header for static/legal pages -->
 <header th:fragment="docNav" data-bd-mobile-nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
-        <div class="h-16 flex items-center justify-between gap-4">
+        <div class="h-16 flex flex-nowrap items-center justify-between gap-2 sm:gap-4">
             <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
                 <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
                 <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
@@ -246,17 +257,20 @@
                    th:text="#{legal.backHome}">Back to home</a>
                 <div th:replace="~{fragments/layout :: langSwitch}"></div>
             </div>
-            <button type="button" data-bd-mobile-toggle
-                    class="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
-                    aria-expanded="false" aria-controls="bd-doc-mobile-menu"
-                    th:attr="aria-label=#{nav.menu}">
-                <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-                <svg data-bd-icon-close class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
-                </svg>
-            </button>
+            <div class="flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
+                <div data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
+                <button type="button" data-bd-mobile-toggle
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                        aria-expanded="false" aria-controls="bd-doc-mobile-menu"
+                        th:attr="aria-label=#{nav.menu}">
+                    <svg data-bd-icon-open class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg data-bd-icon-close class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
         </div>
 
         <!-- Mobile panel -->
@@ -267,11 +281,6 @@
                 <a th:href="@{/terms}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{footer.terms}">Terms</a>
                 <a th:href="@{/contact}" class="block rounded-md px-3 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 whitespace-nowrap" th:text="#{footer.contact}">Contact</a>
             </nav>
-            <div class="my-3 border-t border-gray-200"></div>
-            <div class="flex items-center justify-between gap-3 px-1">
-                <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
-                <div th:replace="~{fragments/layout :: langSwitch}"></div>
-            </div>
             <div class="mt-4 space-y-2 border-t border-gray-200 pt-3">
                 <a th:href="@{/register}" class="bd-btn-primary w-full whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
                 <a th:href="@{/login}" class="flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-700 whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
@@ -305,15 +314,15 @@
 
 <!-- brandMark: 28x28 geometric logo + wordmark -->
 <a th:fragment="brandMark" th:href="@{/app/dashboard}"
-   class="inline-flex items-center gap-2 select-none no-underline">
+   class="inline-flex items-center gap-2 select-none no-underline shrink-0">
     <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
-    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+    <span class="text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
 </a>
 
 <!-- appNav(activePage, user) -->
 <header th:fragment="appNav(activePage, user)" data-bd-mobile-nav class="bg-white border-b border-gray-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
-        <div class="h-14 flex items-center justify-between gap-6">
+        <div class="h-14 flex flex-nowrap items-center justify-between gap-3 sm:gap-6">
 
             <!-- Left: brand -->
             <div class="flex items-center gap-8 min-w-0">
@@ -333,7 +342,7 @@
                        class="px-3 py-1.5 rounded-md text-sm transition-colors"
                        th:classappend="${activePage == 'templates' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
                        th:text="#{app.templates}">Templates</a>
-                    <a th:href="@{/app/billing}"
+                    <a th:if="${pricingVisible}" th:href="@{/app/billing}"
                        class="px-3 py-1.5 rounded-md text-sm transition-colors"
                        th:classappend="${activePage == 'billing' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
                        th:text="#{app.billing}">Billing</a>
@@ -341,8 +350,9 @@
             </div>
 
             <!-- Right: language + notifications + account + logout -->
-            <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-4 shrink-0">
                 <div class="hidden md:block" th:replace="~{fragments/layout :: langSwitch}"></div>
+                <div class="md:hidden" data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
 
                 <div th:if="${user != null}" class="flex items-center gap-3 sm:gap-4 shrink-0">
                 <span class="hidden md:inline truncate max-w-[220px] text-sm text-gray-500"
@@ -443,16 +453,11 @@
                        class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
                        th:classappend="${activePage == 'templates' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
                        th:text="#{app.templates}">Templates</a>
-                    <a th:href="@{/app/billing}"
+                    <a th:if="${pricingVisible}" th:href="@{/app/billing}"
                        class="block rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap"
                        th:classappend="${activePage == 'billing' ? 'bg-teal-50 text-teal-700 font-semibold' : 'text-gray-600 hover:text-gray-900'}"
                        th:text="#{app.billing}">Billing</a>
                 </nav>
-                <div class="my-3 border-t border-gray-200"></div>
-                <div class="flex items-center justify-between gap-3 px-1">
-                    <span class="text-xs font-medium text-gray-500" th:text="#{nav.language}">Language</span>
-                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
-                </div>
                 <div th:if="${user != null}" class="mt-4 space-y-2 border-t border-gray-200 pt-3">
                     <p class="truncate px-1 text-xs text-gray-500" th:text="${user.email}">you@example.com</p>
                     <form th:action="@{/logout}" method="post">
