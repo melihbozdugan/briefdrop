@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  newProjectModal(templates, canCreate): shared "New project" dialog.
+  Posts to the existing POST /app/projects/create endpoint (CSRF included) and
+  lets the user pick a ready-made template or start from a blank brief.
+-->
+<div th:fragment="newProjectModal(templates, canCreate)"
+     data-bd-modal-root
+     class="hidden fixed inset-0 z-[80]">
+
+    <div data-bd-modal-backdrop
+         class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+
+    <div class="relative z-10 flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="bd-new-project-title"
+             data-bd-modal-panel
+             class="w-full sm:max-w-lg bd-app-card max-h-[90vh] overflow-y-auto rounded-b-none sm:rounded-xl p-5 sm:p-6">
+
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="min-w-0">
+                    <h2 id="bd-new-project-title" class="text-lg font-semibold tracking-tight text-gray-900"
+                        th:text="#{proj.modal.title}">New project</h2>
+                    <p class="text-xs text-slate-500 mt-0.5" th:text="#{proj.modal.subtitle}">Pick a template or start from scratch.</p>
+                </div>
+                <button type="button" data-bd-modal-close
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                        th:attr="aria-label=#{proj.modal.close}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                    </svg>
+                </button>
+            </div>
+
+            <form th:action="@{/app/projects/create}" method="post" data-bd-modal-form class="space-y-4">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+                <div>
+                    <label for="bd-new-project-name" class="block text-xs font-medium text-slate-600 mb-1"
+                           th:text="#{proj.modal.name}">Project name</label>
+                    <input id="bd-new-project-name" name="name" type="text" required
+                           data-bd-modal-first-field
+                           class="bd-input"
+                           th:placeholder="#{proj.modal.namePlaceholder}" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="bd-new-project-client" class="block text-xs font-medium text-slate-600 mb-1"
+                               th:text="#{proj.modal.clientName}">Client name</label>
+                        <input id="bd-new-project-client" name="clientName" type="text" class="bd-input" />
+                    </div>
+                    <div>
+                        <label for="bd-new-project-email" class="block text-xs font-medium text-slate-600 mb-1"
+                               th:text="#{proj.modal.clientEmail}">Client email</label>
+                        <input id="bd-new-project-email" name="clientEmail" type="email" class="bd-input" />
+                    </div>
+                </div>
+
+                <div>
+                    <label for="bd-new-project-due" class="block text-xs font-medium text-slate-600 mb-1"
+                           th:text="#{proj.modal.dueDate}">Due date (optional)</label>
+                    <input id="bd-new-project-due" name="dueDate" type="date" class="bd-input" />
+                </div>
+
+                <div>
+                    <p class="block text-xs font-medium text-slate-600 mb-2" th:text="#{proj.modal.template}">Template</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                        <!-- Blank brief -->
+                        <label data-bd-template-card
+                               class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 cursor-pointer transition-colors hover:border-emerald-300">
+                            <input type="radio" name="templateId" value="BLANK" class="sr-only" checked
+                                   data-bd-template-input />
+                            <span class="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
+                                </svg>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-medium text-gray-900 truncate" th:text="#{proj.modal.blankBrief}">Blank brief</span>
+                                <span class="block text-[11px] text-slate-500 mt-0.5" th:text="#{proj.modal.blankHint}">Start from scratch</span>
+                            </span>
+                        </label>
+
+                        <!-- User + system templates -->
+                        <label th:each="t, iter : ${templates}" data-bd-template-card
+                               class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 cursor-pointer transition-colors hover:border-emerald-300">
+                            <input type="radio" name="templateId" th:value="${t.id}" class="sr-only"
+                                   data-bd-template-input />
+                            <span class="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/70 flex items-center justify-center shrink-0">
+                                <svg th:switch="${iter.index % 4}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path th:case="0" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v11H4zM8 20h8M12 16v4"/>
+                                    <path th:case="1" stroke-linecap="round" stroke-linejoin="round" d="M4 7a2 2 0 012-2h4l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V7z"/>
+                                    <path th:case="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3z"/>
+                                    <path th:case="3" stroke-linecap="round" stroke-linejoin="round" d="M8 4h8l4 4v12H8a2 2 0 01-2-2V6a2 2 0 012-2zM7 8h6M7 12h10M7 16h10"/>
+                                </svg>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-medium text-gray-900 truncate" th:text="${t.name}">Template</span>
+                                <span class="block text-[11px] text-slate-500 mt-0.5 whitespace-nowrap"
+                                      th:text="#{proj.modal.items(${#lists.size(t.fields)})}">6 items</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2">
+                    <button type="button" data-bd-modal-close
+                            class="bd-btn-secondary w-full sm:w-auto" th:text="#{proj.modal.cancel}">Cancel</button>
+                    <button type="submit"
+                            class="bd-btn-primary w-full sm:w-auto"
+                            th:disabled="${!canCreate}"
+                            th:text="#{proj.modal.create}">Create project</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- projectModalScript: open/close, focus management and template card selection -->
+<th:block th:fragment="projectModalScript">
+    <script>
+        (function () {
+            var roots = document.querySelectorAll('[data-bd-modal-root]');
+            if (!roots.length) {
+                return;
+            }
+            var lastTrigger = null;
+
+            function panelOf(root) {
+                return root.querySelector('[data-bd-modal-panel]');
+            }
+
+            function openModal(root, trigger) {
+                lastTrigger = trigger || null;
+                root.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                var first = root.querySelector('[data-bd-modal-first-field]');
+                if (first) {
+                    window.setTimeout(function () { first.focus(); }, 30);
+                }
+            }
+
+            function closeModal(root) {
+                root.classList.add('hidden');
+                document.body.style.overflow = '';
+                if (lastTrigger && typeof lastTrigger.focus === 'function') {
+                    lastTrigger.focus();
+                }
+            }
+
+            roots.forEach(function (root) {
+                var panel = panelOf(root);
+
+                document.querySelectorAll('[data-bd-modal-open]').forEach(function (trigger) {
+                    trigger.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        openModal(root, trigger);
+                    });
+                });
+
+                root.querySelectorAll('[data-bd-modal-close]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        closeModal(root);
+                    });
+                });
+
+                root.querySelectorAll('[data-bd-modal-backdrop]').forEach(function (backdrop) {
+                    backdrop.addEventListener('click', function () {
+                        closeModal(root);
+                    });
+                });
+
+                document.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape' && !root.classList.contains('hidden')) {
+                        closeModal(root);
+                    }
+                });
+
+                function refreshCards() {
+                    root.querySelectorAll('[data-bd-template-card]').forEach(function (card) {
+                        var input = card.querySelector('[data-bd-template-input]');
+                        var selected = input && input.checked;
+                        card.classList.toggle('border-emerald-600', selected);
+                        card.classList.toggle('bg-emerald-50/50', selected);
+                        card.classList.toggle('border-slate-200', !selected);
+                    });
+                }
+
+                root.querySelectorAll('[data-bd-template-input]').forEach(function (input) {
+                    input.addEventListener('change', refreshCards);
+                });
+                refreshCards();
+
+                if (panel) {
+                    panel.addEventListener('click', function (event) {
+                        event.stopPropagation();
+                    });
+                }
+            });
+        })();
+    </script>
+</th:block>
+
+</body>
+</html>

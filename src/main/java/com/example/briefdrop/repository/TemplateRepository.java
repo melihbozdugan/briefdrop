@@ -27,4 +27,11 @@ public interface TemplateRepository extends JpaRepository<Template, Long> {
 
     @Query("SELECT t FROM Template t WHERE t.id = :id AND (t.user.id = :userId OR t.user IS NULL)")
     Optional<Template> findAccessibleById(@Param("id") Long id, @Param("userId") Long userId);
+
+    /**
+     * Loads one template with its fields and owner eagerly so tests (and any
+     * caller outside an open session) can inspect them safely.
+     */
+    @Query("SELECT DISTINCT t FROM Template t LEFT JOIN FETCH t.fields LEFT JOIN FETCH t.user WHERE t.id = :id")
+    Optional<Template> findByIdWithFieldsAndUser(@Param("id") Long id);
 }

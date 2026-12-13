@@ -19,14 +19,21 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -177,6 +184,105 @@ class AppPagesRenderTest {
                 .andExpect(content().string(containsString("Acme Rebrand")))
                 .andExpect(content().string(not(containsString("/app/billing"))))
                 .andExpect(content().string(containsString("</body>")));
+    }
+
+    @Test
+    void dashboardAndProjectsRenderProgressRowsAndQuickStartCard() throws Exception {
+        for (String path : new String[]{"/app/dashboard", "/app/projects"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-bd-progress")))
+                    .andExpect(content().string(containsString("h-1.5 flex-1 rounded-full bg-slate-100")))
+                    .andExpect(content().string(containsString("bg-emerald-600")))
+                    .andExpect(content().string(containsString("0/1 items")))
+                    .andExpect(content().string(containsString("border-2 border-dashed border-slate-200")))
+                    .andExpect(content().string(containsString("+ Start a new brief")))
+                    .andExpect(content().string(containsString("data-bd-modal-open")));
+        }
+    }
+
+    @Test
+    void dashboardAndProjectsRenderNewProjectModalWithTemplates() throws Exception {
+        for (String path : new String[]{"dashboard", "projects"}) {
+            mockMvc.perform(get("/app/" + path))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("data-bd-modal-root")))
+                    .andExpect(content().string(containsString("data-bd-modal-panel")))
+                    .andExpect(content().string(containsString("max-h-[90vh]")))
+                    .andExpect(content().string(containsString("grid grid-cols-1 sm:grid-cols-2 gap-3")))
+                    .andExpect(content().string(containsString("Blank brief")))
+                    .andExpect(content().string(containsString("Brand Checklist")))
+                    .andExpect(content().string(containsString("1 items")))
+                    .andExpect(content().string(containsString("name=\"dueDate\"")))
+                    .andExpect(content().string(containsString("name=\"templateId\"")))
+                    .andExpect(content().string(containsString("value=\"BLANK\"")))
+                    .andExpect(content().string(containsString("action=\"/app/projects/create\"")));
+        }
+    }
+
+    @Test
+    void modalCreatesProjectFromTemplateWithDueDate() throws Exception {
+        Template template = templateRepository.findAccessibleNonAdhoc(
+                userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).get(0);
+
+        mockMvc.perform(post("/app/projects/create")
+                        .with(csrf())
+                        .param("name", "Modal Template Project")
+                        .param("templateId", String.valueOf(template.getId()))
+                        .param("dueDate", "2027-02-14")
+                        .param("clientName", "Modal Client"))
+                .andExpect(status().is3xxRedirection());
+
+        Project created = projectRepository.findByUserIdOrderByCreatedAtDesc(
+                        userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).stream()
+                .filter(p -> "Modal Template Project".equals(p.getName()))
+                .findFirst().orElseThrow();
+
+        assertNotNull(created.getSlug());
+        assertEquals("Modal Client", created.getClientName());
+        assertEquals(LocalDate.of(2027, 2, 14), created.getDueDate());
+
+        Template copied = templateRepository.findByIdWithFieldsAndUser(created.getTemplate().getId())
+                .orElseThrow();
+        assertEquals(1, copied.getFields().size());
+        assertEquals("Logo files", copied.getFields().get(0).getLabel());
+        assertEquals(OWNER_EMAIL, copied.getUser().getEmail());
+    }
+
+    @Test
+    void modalCreatesBlankBriefProject() throws Exception {
+        mockMvc.perform(post("/app/projects/create")
+                        .with(csrf())
+                        .param("name", "Blank Brief Project")
+                        .param("templateId", "BLANK"))
+                .andExpect(status().is3xxRedirection());
+
+        Project created = projectRepository.findByUserIdOrderByCreatedAtDesc(
+                        userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).stream()
+                .filter(p -> "Blank Brief Project".equals(p.getName()))
+                .findFirst().orElseThrow();
+
+        assertNull(created.getDueDate());
+
+        Template copied = templateRepository.findByIdWithFieldsAndUser(created.getTemplate().getId())
+                .orElseThrow();
+        assertEquals(1, copied.getFields().size());
+        assertEquals("Your brief", copied.getFields().get(0).getLabel());
+    }
+
+    @Test
+    void modalRejectsInvalidDueDate() throws Exception {
+        mockMvc.perform(post("/app/projects/create")
+                        .with(csrf())
+                        .param("name", "Bad Date Project")
+                        .param("templateId", "BLANK")
+                        .param("dueDate", "14-02-2027"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/app/projects"));
+
+        assertTrue(projectRepository.findByUserIdOrderByCreatedAtDesc(
+                        userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).stream()
+                .noneMatch(p -> "Bad Date Project".equals(p.getName())));
     }
 
     @Test

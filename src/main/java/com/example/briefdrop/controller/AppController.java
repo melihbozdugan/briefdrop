@@ -3,6 +3,7 @@ package com.example.briefdrop.controller;
 import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
+import com.example.briefdrop.service.ProjectOverviewService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
@@ -19,15 +20,17 @@ public class AppController {
     private final UserRepository userRepository;
     private final UploadedFileRepository uploadedFileRepository;
     private final LimitService limitService;
+    private final ProjectOverviewService projectOverviewService;
 
     public AppController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                          UserRepository userRepository, UploadedFileRepository uploadedFileRepository,
-                         LimitService limitService) {
+                         LimitService limitService, ProjectOverviewService projectOverviewService) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.limitService = limitService;
+        this.projectOverviewService = projectOverviewService;
     }
 
     @GetMapping("/app/dashboard")
@@ -44,6 +47,8 @@ public class AppController {
 
         model.addAttribute("user", user);
         model.addAttribute("projects", projects);
+        model.addAttribute("projectRows", projectOverviewService.buildRows(user.getId()));
+        model.addAttribute("templates", templateRepository.findAccessibleNonAdhoc(user.getId()));
         model.addAttribute("plan", plan);
         model.addAttribute("projectCount", activeProjectCount);
         model.addAttribute("pendingCount", projects.stream().filter(p -> "PENDING".equals(p.getStatus())).count());

@@ -14,6 +14,7 @@ import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ProjectDeletionService;
 import com.example.briefdrop.service.ProjectSlugService;
+import com.example.briefdrop.service.ProjectOverviewService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
@@ -66,6 +67,7 @@ public class ProjectController {
     private final AgentQueueService agentQueueService;
     private final ProjectDeletionService projectDeletionService;
     private final ProjectSlugService projectSlugService;
+    private final ProjectOverviewService projectOverviewService;
     private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
@@ -74,7 +76,8 @@ public class ProjectController {
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
                              AgentQueueService agentQueueService, ProjectDeletionService projectDeletionService,
-                             ProjectSlugService projectSlugService, MessageSource messageSource) {
+                             ProjectSlugService projectSlugService, ProjectOverviewService projectOverviewService,
+                             MessageSource messageSource) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -89,6 +92,7 @@ public class ProjectController {
         this.agentQueueService = agentQueueService;
         this.projectDeletionService = projectDeletionService;
         this.projectSlugService = projectSlugService;
+        this.projectOverviewService = projectOverviewService;
         this.messageSource = messageSource;
     }
 
@@ -97,6 +101,8 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         List<Project> projects = projectRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         model.addAttribute("projects", projects);
+        model.addAttribute("projectRows", projectOverviewService.buildRows(user.getId()));
+        model.addAttribute("templates", templateRepository.findAccessibleNonAdhoc(user.getId()));
         model.addAttribute("user", user);
         model.addAttribute("canCreateProject", limitService.canCreateProject(user));
         return "projects";
@@ -168,6 +174,8 @@ public class ProjectController {
     @PostMapping("/create")
     public String create(@AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
+                         @RequestParam(required = false) String templateId,
+                         @RequestParam(required = false) String dueDate,
                          @RequestParam(required = false) String clientName,
                          @RequestParam(required = false) String clientEmail,
                          @RequestParam(required = false) String clientNote,
@@ -192,8 +200,27 @@ public class ProjectController {
             return "redirect:/app/projects";
         }
 
-        List<FormField> fields = buildFields(fieldLabel, fieldType, fieldDesc, fieldPlaceholder,
-            fieldMaxSize, fieldFileTypes, fieldRequired, null);
+        java.time.LocalDate parsedDueDate = parseDueDate(dueDate);
+        if (parsedDueDate == null && dueDate != null && !dueDate.isBlank()) {
+            redirect.addFlashAttribute("error",
+                    messageSource.getMessage("proj.invalidDueDate", null, LocaleContextHolder.getLocale()));
+            return "redirect:/app/projects";
+        }
+
+        List<FormField> fields;
+        if (fieldLabel != null) {
+            fields = buildFields(fieldLabel, fieldType, fieldDesc, fieldPlaceholder,
+                fieldMaxSize, fieldFileTypes, fieldRequired, null);
+        } else if (templateId != null && !templateId.isBlank()
+                && !"CUSTOM".equalsIgnoreCase(templateId) && !"BLANK".equalsIgnoreCase(templateId)) {
+            fields = copyTemplateFields(templateId, user);
+        } else {
+            // "Blank brief": one generic text field so the project is usable immediately.
+            fields = new java.util.ArrayList<>();
+            String blankLabel = messageSource.getMessage("proj.blankFieldLabel", null,
+                LocaleContextHolder.getLocale());
+            fields.add(newFormField(blankLabel, "TEXT", "", "", null, 10, true));
+        }
 
         boolean hasValidField = fields.stream()
             .anyMatch(f -> f.getLabel() != null && !f.getLabel().isBlank());
@@ -239,6 +266,7 @@ public class ProjectController {
             project.setClientEmail(clientEmail.trim());
         }
         project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
+        project.setDueDate(parsedDueDate);
         project.setAiEnabled(aiEnabled);
         project.setAutoChaseEmail(aiEnabled && autoChaseEmail);
         projectSlugService.assignSlugIfMissing(project);
@@ -252,6 +280,41 @@ public class ProjectController {
         redirect.addFlashAttribute("success",
                 messageSource.getMessage("proj.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + project.getId() + "/link";
+    }
+
+    /** Parses an ISO date coming from the modal; blank means "no due date". */
+    private java.time.LocalDate parseDueDate(String dueDate) {
+        if (dueDate == null || dueDate.isBlank()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(dueDate.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** Copies the selected template's fields into a fresh, user-owned template. */
+    private List<FormField> copyTemplateFields(String templateId, User user) {
+        Long selectedId;
+        try {
+            selectedId = Long.parseLong(templateId.trim());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Template source = templateRepository.findAccessibleById(selectedId, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        List<FormField> copies = new java.util.ArrayList<>();
+        for (FormField field : source.getFields()) {
+            FormField copy = newFormField(field.getLabel(), field.getFieldType(), field.getDescription(),
+                field.getPlaceholderText(), field.getAllowedFileTypes(), field.getMaxFileSizeMb(),
+                field.isRequired());
+            copy.setMaxCount(field.getMaxCount());
+            copy.setSortOrder(field.getSortOrder());
+            copies.add(copy);
+        }
+        return copies;
     }
 
     private List<FormField> buildFields(String[] fieldLabel, String[] fieldType, String[] fieldDesc,
