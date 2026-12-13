@@ -7,9 +7,36 @@
 
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
 
-        <div class="mb-8">
+        <div class="mb-6">
             <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{reminders.title}">Reminders</h1>
             <p class="text-sm text-slate-500 mt-1" th:text="#{reminders.subtitle}">Automatic nudges for projects that are waiting on clients.</p>
+        </div>
+
+        <!-- Schedule + summary strip -->
+        <div class="bd-app-card p-4 sm:p-5 mb-6" data-bd-reminder-summary>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2M12 21a9 9 0 100-18 9 9 0 000 18z"/>
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-gray-900" th:text="#{reminders.scheduleTitle}">Reminders run Monday, Wednesday and Friday at 09:00.</p>
+                        <p class="text-xs text-slate-500 mt-0.5" th:text="#{reminders.scheduleHint}">A project is only reminded again after the minimum interval has passed, so clients are never spammed.</p>
+                    </div>
+                </div>
+                <dl class="flex items-center gap-5 shrink-0">
+                    <div>
+                        <dt class="text-[11px] uppercase tracking-wide text-slate-400" th:text="#{reminders.activeCount}">Active</dt>
+                        <dd class="text-lg font-semibold text-gray-900" th:text="${activeReminderCount}">0</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] uppercase tracking-wide text-slate-400" th:text="#{reminders.missingCount}">Missing</dt>
+                        <dd class="text-lg font-semibold text-gray-900" th:text="${missingItemCount}">0</dd>
+                    </div>
+                </dl>
+            </div>
         </div>
 
         <div th:if="${projects == null or projects.isEmpty()}" class="bd-app-card p-10 text-center">
@@ -26,31 +53,132 @@
         </div>
 
         <div th:unless="${projects == null or projects.isEmpty()}" class="space-y-3">
-            <div th:each="p : ${projects}" class="bd-app-card p-5">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <input type="hidden" data-bd-csrf
+                   th:attr="data-name=${_csrf.parameterName},value=${_csrf.token}" />
+
+            <div th:each="p : ${projects}" th:with="row=${progressById[p.id]}"
+                 class="bd-app-card p-4 sm:p-5" data-bd-reminder-row>
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2 min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <a th:href="@{/app/projects/{id}(id=${p.id})}"
-                               class="text-sm font-semibold text-gray-900 hover:text-teal-700 truncate transition-colors"
+                               class="text-sm font-semibold text-gray-900 hover:text-teal-700 transition-colors break-words"
                                th:text="${p.name}">Project</a>
-                            <span class="bd-badge bd-badge-approved shrink-0" th:text="#{reminders.enabled}">Auto on</span>
+                            <span data-bd-reminder-badge class="bd-badge bd-badge-approved"
+                                  th:text="#{reminders.enabled}">Auto on</span>
                         </div>
-                        <p class="text-xs text-slate-500 mt-1">
-                            <span th:text="#{reminders.dueDate}">Due date</span>:
+
+                        <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                            <span th:if="${p.clientEmail != null and !#strings.isEmpty(p.clientEmail)}"
+                                  class="break-all" th:text="${p.clientEmail}">client@example.com</span>
+                            <span class="inline-flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 3v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/>
+                                </svg>
+                                <span th:text="#{reminders.dueDate}">Due date</span>
+                                <span class="font-medium text-slate-700"
+                                      th:text="${p.dueDate != null ? #temporals.format(p.dueDate, 'dd MMM yyyy') : #messages.msg('reminders.noDueDate')}">—</span>
+                            </span>
+                        </div>
+
+                        <div th:if="${row != null}" class="mt-3 max-w-sm" data-bd-progress>
+                            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full rounded-full bg-emerald-600 transition-all"
+                                     th:style="'width:' + ${row.percent} + '%'"></div>
+                            </div>
+                            <div class="flex items-center justify-between gap-3 mt-1 text-[11px] text-slate-500">
+                                <span th:text="#{proj.progressCount(${row.completedItems}, ${row.totalItems})}">0/0 items</span>
+                                <span th:text="#{proj.percentComplete(${row.percent})}">0% complete</span>
+                            </div>
+                        </div>
+
+                        <p class="mt-2 text-xs text-slate-500">
+                            <span th:text="#{reminders.lastSent}">Last reminder</span>:
                             <span class="font-medium text-slate-700"
-                                  th:text="${p.dueDate != null ? #temporals.format(p.dueDate, 'dd MMM yyyy') : #messages.msg('reminders.noDueDate')}">—</span>
+                                  th:text="${p.lastReminderSentAt != null ? #temporals.format(p.lastReminderSentAt, 'dd MMM yyyy, HH:mm') : #messages.msg('reminders.never')}">Not sent yet</span>
                         </p>
                     </div>
-                    <div class="text-xs text-slate-500 sm:text-right shrink-0">
-                        <span th:text="#{reminders.lastSent}">Last reminder</span>
-                        <div class="font-medium text-slate-700 mt-0.5"
-                             th:text="${p.lastReminderSentAt != null ? #temporals.format(p.lastReminderSentAt, 'dd MMM yyyy, HH:mm') : #messages.msg('reminders.never')}">Not sent yet</div>
+
+                    <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <label class="inline-flex items-center gap-2 cursor-pointer">
+                            <span class="text-xs font-medium text-slate-600" th:text="#{reminders.toggleLabel}">Automatic</span>
+                            <span class="relative inline-flex items-center">
+                                <input type="checkbox" data-bd-reminder-toggle class="sr-only peer" role="switch"
+                                       th:checked="${p.autoReminderEnabled}"
+                                       th:attr="data-settings-url=@{/app/projects/{id}/share-settings(id=${p.id})},
+                                                data-on-label=#{reminders.enabled},
+                                                data-off-label=#{reminders.disabled},
+                                                data-saved-toast=#{reminders.saved},
+                                                data-failed-toast=#{reminders.saveFailed},
+                                                aria-label=#{reminders.toggleLabel}" />
+                                <span class="w-10 h-5 rounded-full bg-slate-200 peer-checked:bg-emerald-600 transition-colors"></span>
+                                <span class="pointer-events-none absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
+                            </span>
+                        </label>
+
+                        <a th:href="@{/app/projects/{id}(id=${p.id})}" class="bd-btn-secondary"
+                           th:text="#{reminders.openProject}">Open project</a>
                     </div>
                 </div>
             </div>
         </div>
 
     </main>
+
+    <script>
+        (function () {
+            var csrf = document.querySelector('[data-bd-csrf]');
+            if (!csrf) {
+                return;
+            }
+
+            function toast(message, type) {
+                if (typeof window.bdToast === 'function' && message) {
+                    window.bdToast(message, type);
+                }
+            }
+
+            document.querySelectorAll('[data-bd-reminder-toggle]').forEach(function (toggle) {
+                toggle.addEventListener('change', function () {
+                    var wanted = toggle.checked;
+                    var url = toggle.getAttribute('data-settings-url');
+                    var row = toggle.closest('[data-bd-reminder-row]');
+                    var badge = row ? row.querySelector('[data-bd-reminder-badge]') : null;
+                    var body = new URLSearchParams();
+                    body.append(csrf.getAttribute('data-name') || '_csrf', csrf.value);
+                    body.append('autoReminderEnabled', String(wanted));
+
+                    fetch(url, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'Accept': 'application/json'
+                        },
+                        body: body.toString()
+                    }).then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('HTTP ' + response.status);
+                        }
+                        return response.json();
+                    }).then(function (data) {
+                        if (badge) {
+                            var on = data.autoReminderEnabled === true;
+                            badge.textContent = on
+                                ? toggle.getAttribute('data-on-label')
+                                : toggle.getAttribute('data-off-label');
+                            badge.classList.toggle('bd-badge-approved', on);
+                            badge.classList.toggle('bd-badge-draft', !on);
+                        }
+                        toast(toggle.getAttribute('data-saved-toast'), 'success');
+                    }).catch(function () {
+                        toggle.checked = !wanted;
+                        toast(toggle.getAttribute('data-failed-toast'), 'error');
+                    });
+                });
+            });
+        })();
+    </script>
 
     <script th:replace="~{fragments/layout :: toastScript}"></script>
 </body>

@@ -32,21 +32,35 @@
                 <p class="mt-6 text-xs text-slate-500" th:text="#{settings.emailHint}">Need to change your email? Contact support and we'll help you out.</p>
             </section>
 
-            <section class="bd-app-card p-6">
+            <section id="bd-language-card" class="bd-app-card p-6">
                 <h2 class="text-base font-semibold text-gray-900" th:text="#{settings.languageTitle}">Interface language</h2>
                 <p class="text-xs text-slate-500 mt-1" th:text="#{settings.languageHint}">Choose the language used across the app.</p>
 
-                <div class="mt-5 flex items-center gap-3">
-                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
-                    <span class="text-sm text-slate-600"
-                          th:text="${currentLanguage == 'tr' ? #messages.msg('settings.langTr') : #messages.msg('settings.langEn')}">English</span>
-                </div>
-
-                <div class="mt-6 flex flex-wrap gap-2">
+                <!-- One clean choice group: exactly two options, the active one ticked. -->
+                <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3" role="group"
+                     th:attr="aria-label=#{settings.languageTitle}">
                     <a th:href="@{/app/settings(lang='en')}" onclick="return bdSetLang(event, 'en')"
-                       class="bd-btn-secondary" th:text="#{settings.langEn}">English</a>
+                       data-bd-lang-option="en"
+                       th:attr="aria-current=${#locale.language == 'en' ? 'true' : 'false'}"
+                       th:classappend="${#locale.language == 'en' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}"
+                       class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors">
+                        <span th:text="#{settings.langEn}">English</span>
+                        <svg th:if="${#locale.language == 'en'}" class="w-4 h-4 shrink-0 text-emerald-700"
+                             fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </a>
                     <a th:href="@{/app/settings(lang='tr')}" onclick="return bdSetLang(event, 'tr')"
-                       class="bd-btn-secondary" th:text="#{settings.langTr}">Türkçe</a>
+                       data-bd-lang-option="tr"
+                       th:attr="aria-current=${#locale.language == 'tr' ? 'true' : 'false'}"
+                       th:classappend="${#locale.language == 'tr' ? 'border-emerald-600 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}"
+                       class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors">
+                        <span th:text="#{settings.langTr}">Türkçe</span>
+                        <svg th:if="${#locale.language == 'tr'}" class="w-4 h-4 shrink-0 text-emerald-700"
+                             fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </a>
                 </div>
             </section>
 

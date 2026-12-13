@@ -28,6 +28,9 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     List<Project> findByUserIdAndAutoReminderEnabledTrueOrderByDueDateAsc(Long userId);
 
+    /** Candidates for the scheduled reminder sweep, soonest deadline first. */
+    List<Project> findByAutoReminderEnabledTrueOrderByDueDateAsc();
+
     long countByUserId(Long userId);
 
     long countByUserIdAndStatus(Long userId, String status);

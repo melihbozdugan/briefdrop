@@ -158,6 +158,59 @@ class AppPagesRenderTest {
     }
 
     @Test
+    void remindersPageRendersActiveRowWithToggleAndShareSettings() throws Exception {
+        project.setAutoReminderEnabled(true);
+        project.setClientEmail("client@acme.test");
+        projectRepository.save(project);
+
+        mockMvc.perform(get("/app/reminders"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Acme Rebrand")))
+                .andExpect(content().string(containsString("data-bd-reminder-row")))
+                .andExpect(content().string(containsString("data-bd-reminder-toggle")))
+                .andExpect(content().string(containsString("data-bd-reminder-badge")))
+                .andExpect(content().string(containsString("data-bd-progress")))
+                .andExpect(content().string(containsString("0/1 items")))
+                .andExpect(content().string(containsString("client@acme.test")))
+                .andExpect(content().string(containsString(
+                        "/app/projects/" + project.getId() + "/share-settings")))
+                .andExpect(content().string(containsString("Open project")))
+                .andExpect(content().string(containsString("data-bd-reminder-summary")))
+                .andExpect(content().string(not(containsString("/app/billing"))));
+    }
+
+    @Test
+    void settingsLanguageCardHasSingleCleanChoiceGroup() throws Exception {
+        String html = mockMvc.perform(get("/app/settings"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int cardStart = html.indexOf("id=\"bd-language-card\"");
+        assertTrue(cardStart > 0, "The language card must be rendered");
+        int cardEnd = html.indexOf("</section>", cardStart);
+        assertTrue(cardEnd > cardStart);
+
+        String card = html.substring(cardStart, cardEnd);
+
+        assertFalse(card.contains("aria-label=\"Language\""),
+                "The duplicated EN | TR pill must be gone from the language card");
+        assertFalse(card.contains("data-bd-mobile-lang"),
+                "The language card must not reuse the header pill");
+        assertFalse(card.contains("bd-btn-secondary"),
+                "The old duplicate button row must be replaced by the option cards");
+
+        assertTrue(card.contains("data-bd-lang-option=\"en\""), "English option missing");
+        assertTrue(card.contains("data-bd-lang-option=\"tr\""), "Turkish option missing");
+        assertTrue(card.contains(">English<"), "English label missing");
+        assertTrue(card.contains(">Türkçe<"), "Turkish label missing");
+        assertTrue(card.contains("border-emerald-600"), "The active language needs an emerald border");
+        assertTrue(card.contains("bg-emerald-50"), "The active language needs an emerald tint");
+        assertTrue(card.contains("text-emerald-800"), "The active language needs emerald text");
+        assertTrue(card.contains("M5 13l4 4L19 7"), "The active language needs a check mark");
+        assertTrue(card.contains("border-slate-200"), "The inactive language needs a quiet slate border");
+    }
+
+    @Test
     void settingsPageRendersAccountEmail() throws Exception {
         mockMvc.perform(get("/app/settings"))
                 .andExpect(status().isOk())

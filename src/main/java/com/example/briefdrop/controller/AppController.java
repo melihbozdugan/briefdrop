@@ -1,5 +1,6 @@
 package com.example.briefdrop.controller;
 
+import com.example.briefdrop.dto.ProjectProgress;
 import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.*;
 import com.example.briefdrop.service.LimitService;
@@ -10,7 +11,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 public class AppController {
@@ -59,17 +62,34 @@ public class AppController {
     }
 
     /**
-     * Lists the projects that have automatic reminders switched on, including
-     * their due date and the last time a reminder went out. Scheduling details
-     * will be added in a later phase.
+     * Functional follow-up screen: every project with automatic reminders on,
+     * its checklist progress, the last e-mail we sent and a pause/activate
+     * toggle backed by the share-settings endpoint.
      */
     @GetMapping("/app/reminders")
     public String reminders(@AuthenticationPrincipal UserDetails principal, Model model) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         List<Project> projects =
             projectRepository.findByUserIdAndAutoReminderEnabledTrueOrderByDueDateAsc(user.getId());
+
+        Map<Long, ProjectProgress> progressById = new HashMap<>();
+        for (ProjectProgress row : projectOverviewService.buildRows(user.getId())) {
+            progressById.put(row.getId(), row);
+        }
+
+        long missingItemCount = 0;
+        for (Project project : projects) {
+            ProjectProgress row = progressById.get(project.getId());
+            if (row != null) {
+                missingItemCount += Math.max(0, row.getTotalItems() - row.getCompletedItems());
+            }
+        }
+
         model.addAttribute("user", user);
         model.addAttribute("projects", projects);
+        model.addAttribute("progressById", progressById);
+        model.addAttribute("activeReminderCount", projects.size());
+        model.addAttribute("missingItemCount", missingItemCount);
         return "reminders";
     }
 
