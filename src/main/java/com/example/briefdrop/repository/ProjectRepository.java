@@ -2,6 +2,7 @@ package com.example.briefdrop.repository;
 
 import com.example.briefdrop.entity.Project;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -17,6 +18,13 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     boolean existsByTemplateId(Long templateId);
 
     Optional<Project> findByMagicToken(String magicToken);
+
+    Optional<Project> findBySlug(String slug);
+
+    boolean existsBySlug(String slug);
+
+    @Query("SELECT p FROM Project p WHERE p.slug IS NULL OR p.slug = ''")
+    List<Project> findWithoutSlug();
 
     long countByUserId(Long userId);
 

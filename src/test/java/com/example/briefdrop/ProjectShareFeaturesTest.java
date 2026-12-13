@@ -1,0 +1,280 @@
+package com.example.briefdrop;
+
+import com.example.briefdrop.entity.FormField;
+import com.example.briefdrop.entity.Project;
+import com.example.briefdrop.entity.Template;
+import com.example.briefdrop.entity.UploadedFile;
+import com.example.briefdrop.entity.User;
+import com.example.briefdrop.repository.ProjectRepository;
+import com.example.briefdrop.repository.TemplateRepository;
+import com.example.briefdrop.repository.UploadedFileRepository;
+import com.example.briefdrop.repository.UserRepository;
+import com.example.briefdrop.service.StorageService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Covers the short portal link, the one-click ZIP download and the share
+ * settings endpoint introduced for the share popover.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@WithMockUser(username = ProjectShareFeaturesTest.OWNER_EMAIL, roles = "USER")
+class ProjectShareFeaturesTest {
+
+    static final String OWNER_EMAIL = "share-owner@briefdrop.test";
+    static final String OTHER_EMAIL = "share-other@briefdrop.test";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private TemplateRepository templateRepository;
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    @Autowired
+    private UploadedFileRepository uploadedFileRepository;
+
+    @Autowired
+    private StorageService storageService;
+
+    private Project project;
+    private FormField fileField;
+    private FormField textField;
+    private String slug;
+
+    @BeforeEach
+    void seedData() {
+        uploadedFileRepository.deleteAll();
+        projectRepository.deleteAll();
+        templateRepository.deleteAll();
+        userRepository.deleteAll();
+
+        User owner = userRepository.save(new User(OWNER_EMAIL, "{noop}secret", "Share Owner"));
+        userRepository.save(new User(OTHER_EMAIL, "{noop}secret", "Other User"));
+
+        Template template = new Template();
+        template.setUser(owner);
+        template.setName("Share Checklist");
+        template.setAdhoc(true);
+
+        fileField = new FormField();
+        fileField.setTemplate(template);
+        fileField.setLabel("Logo files");
+        fileField.setFieldType("FILE");
+        fileField.setRequired(true);
+        fileField.setSortOrder(0);
+        template.getFields().add(fileField);
+
+        textField = new FormField();
+        textField.setTemplate(template);
+        textField.setLabel("Brand notes");
+        textField.setFieldType("TEXT");
+        textField.setRequired(false);
+        textField.setSortOrder(1);
+        template.getFields().add(textField);
+        templateRepository.save(template);
+
+        slug = "acme-rebrand-share";
+        Project seeded = new Project();
+        seeded.setUser(owner);
+        seeded.setTemplate(template);
+        seeded.setName("Acme Rebrand Share");
+        seeded.setStatus("IN_PROGRESS");
+        seeded.setSlug(slug);
+        project = projectRepository.save(seeded);
+    }
+
+    @Test
+    void shortLinkAndLegacyPortalBothRender() throws Exception {
+        mockMvc.perform(get("/p/" + slug))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Acme Rebrand Share")))
+                .andExpect(content().string(containsString("action=\"/p/" + slug + "\"")))
+                .andExpect(content().string(containsString("Choose File")));
+
+        mockMvc.perform(get("/portal/" + project.getMagicToken()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Acme Rebrand Share")))
+                .andExpect(content().string(containsString("Choose File")));
+
+        mockMvc.perform(get("/p/" + slug).param("lang", "tr"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dosya Seç")));
+    }
+
+    @Test
+    void unknownShortLinkShowsInvalidPage() throws Exception {
+        mockMvc.perform(get("/p/does-not-exist"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void ownerDownloadsZipWithFilesAndTextAnswers() throws Exception {
+        String storageKey = storeFile("logo-content");
+        UploadedFile file = new UploadedFile();
+        file.setProject(project);
+        file.setFormField(fileField);
+        file.setFilePath(storageKey);
+        file.setOriginalFilename("logo.png");
+        file.setFileSize((long) "logo-content".length());
+        file.setAiStatus("DISABLED");
+        uploadedFileRepository.save(file);
+
+        UploadedFile answer = new UploadedFile();
+        answer.setProject(project);
+        answer.setFormField(textField);
+        answer.setTextValue("Our brand is warm and friendly.");
+        answer.setAiStatus("DISABLED");
+        uploadedFileRepository.save(answer);
+
+        MvcResult result = mockMvc.perform(get("/app/projects/" + project.getId() + "/download-all"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/zip"))
+                .andExpect(header().string("Content-Disposition", containsString(slug + "-files.zip")))
+                .andReturn();
+
+        Map<String, String> entries = unzip(result.getResponse().getContentAsByteArray());
+        assertEquals("logo-content", entries.get("logo.png"));
+        assertNotNull(entries.get("responses.txt"));
+        assertTrue(entries.get("responses.txt").contains("Brand notes"));
+        assertTrue(entries.get("responses.txt").contains("Our brand is warm and friendly."));
+    }
+
+    @Test
+    void downloadWithoutContentReturns404() throws Exception {
+        mockMvc.perform(get("/app/projects/" + project.getId() + "/download-all"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = OTHER_EMAIL, roles = "USER")
+    void nonOwnerCannotDownloadZip() throws Exception {
+        String storageKey = storeFile("secret-content");
+        UploadedFile file = new UploadedFile();
+        file.setProject(project);
+        file.setFormField(fileField);
+        file.setFilePath(storageKey);
+        file.setOriginalFilename("secret.png");
+        file.setAiStatus("DISABLED");
+        uploadedFileRepository.save(file);
+
+        mockMvc.perform(get("/app/projects/" + project.getId() + "/download-all"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shareSettingsPersistDueDateAndReminderFlag() throws Exception {
+        mockMvc.perform(post("/app/projects/" + project.getId() + "/share-settings")
+                        .with(csrf())
+                        .param("autoReminderEnabled", "true")
+                        .param("dueDate", "2027-01-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.slug").value(slug))
+                .andExpect(jsonPath("$.shortUrl").value("/p/" + slug))
+                .andExpect(jsonPath("$.dueDate").value("2027-01-20"))
+                .andExpect(jsonPath("$.autoReminderEnabled").value(true));
+
+        Project updated = projectRepository.findById(project.getId()).orElseThrow();
+        assertEquals(LocalDate.of(2027, 1, 20), updated.getDueDate());
+        assertTrue(updated.isAutoReminderEnabled());
+    }
+
+    @Test
+    void blankDueDateClearsExistingDate() throws Exception {
+        project.setDueDate(LocalDate.of(2027, 1, 20));
+        project.setAutoReminderEnabled(true);
+        projectRepository.save(project);
+
+        mockMvc.perform(post("/app/projects/" + project.getId() + "/share-settings")
+                        .with(csrf())
+                        .param("autoReminderEnabled", "false")
+                        .param("dueDate", ""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDate").value(nullValue()))
+                .andExpect(jsonPath("$.autoReminderEnabled").value(false));
+
+        Project updated = projectRepository.findById(project.getId()).orElseThrow();
+        assertNull(updated.getDueDate());
+        assertFalse(updated.isAutoReminderEnabled());
+    }
+
+    @Test
+    void invalidDueDateReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/app/projects/" + project.getId() + "/share-settings")
+                        .with(csrf())
+                        .param("dueDate", "20-01-2027"))
+                .andExpect(status().isBadRequest());
+
+        Project unchanged = projectRepository.findById(project.getId()).orElseThrow();
+        assertNull(unchanged.getDueDate());
+    }
+
+    @Test
+    @WithMockUser(username = OTHER_EMAIL, roles = "USER")
+    void nonOwnerCannotChangeShareSettings() throws Exception {
+        mockMvc.perform(post("/app/projects/" + project.getId() + "/share-settings")
+                        .with(csrf())
+                        .param("autoReminderEnabled", "true"))
+                .andExpect(status().isNotFound());
+
+        Project unchanged = projectRepository.findById(project.getId()).orElseThrow();
+        assertFalse(unchanged.isAutoReminderEnabled());
+    }
+
+    private String storeFile(String content) throws IOException {
+        MockMultipartFile multipart = new MockMultipartFile(
+                "file", "logo.png", "image/png", content.getBytes(StandardCharsets.UTF_8));
+        return storageService.store(multipart, "logo.png");
+    }
+
+    private Map<String, String> unzip(byte[] bytes) throws IOException {
+        Map<String, String> entries = new LinkedHashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(bytes))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entries.put(entry.getName(), new String(zip.readAllBytes(), StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return entries;
+    }
+}

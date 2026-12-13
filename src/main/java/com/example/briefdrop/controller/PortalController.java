@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 
 @Controller
-@RequestMapping("/portal")
 public class PortalController {
 
     private final ProjectRepository projectRepository;
@@ -45,45 +44,75 @@ public class PortalController {
         this.notificationService = notificationService;
     }
 
-    @GetMapping("/{token}")
+    @GetMapping("/portal/{token}")
     public String portal(@PathVariable String token, Model model) {
         return projectRepository.findByMagicToken(token)
-            .map(project -> {
-                List<UploadedFile> existing = uploadedFileRepository.findByProjectId(project.getId());
-                Map<Long, UploadedFile> existingMap = new LinkedHashMap<>();
-                for (UploadedFile uf : existing) {
-                    if (uf.getFormField() != null) {
-                        existingMap.put(uf.getFormField().getId(), uf);
-                    }
-                }
-                model.addAttribute("project", project);
-                model.addAttribute("agency", project.getUser());
-                model.addAttribute("fields", project.getTemplate().getFields());
-                model.addAttribute("existing", existing);
-                model.addAttribute("existingMap", existingMap);
-
-                int totalFields = project.getTemplate().getFields().size();
-                long completedFields = project.getTemplate().getFields().stream()
-                    .filter(f -> existingMap.containsKey(f.getId())).count();
-                int completionPct = totalFields == 0 ? 0 : (int) Math.round((completedFields * 100.0) / totalFields);
-                model.addAttribute("totalFields", totalFields);
-                model.addAttribute("completedFields", completedFields);
-                model.addAttribute("completionPct", completionPct);
-                model.addAttribute("pendingAiCount",
-                    uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
-
-                return "portal";
-            })
+            .map(project -> renderPortal(project, "/portal/" + token, model))
             .orElse("portal-invalid");
     }
 
-    @PostMapping("/{token}")
+    /**
+     * Short, human-friendly portal link (e.g. {@code /p/atlas-7k2m}). Resolves
+     * the project by slug and reuses the exact same portal experience as the
+     * legacy magic-token URL, including language switching and AI verification.
+     */
+    @GetMapping("/p/{slug}")
+    public String shortPortal(@PathVariable String slug, Model model) {
+        return projectRepository.findBySlug(slug)
+            .map(project -> renderPortal(project, "/p/" + slug, model))
+            .orElse("portal-invalid");
+    }
+
+    private String renderPortal(Project project, String portalPath, Model model) {
+        List<UploadedFile> existing = uploadedFileRepository.findByProjectId(project.getId());
+        Map<Long, UploadedFile> existingMap = new LinkedHashMap<>();
+        for (UploadedFile uf : existing) {
+            if (uf.getFormField() != null) {
+                existingMap.put(uf.getFormField().getId(), uf);
+            }
+        }
+        model.addAttribute("project", project);
+        model.addAttribute("agency", project.getUser());
+        model.addAttribute("fields", project.getTemplate().getFields());
+        model.addAttribute("existing", existing);
+        model.addAttribute("existingMap", existingMap);
+        model.addAttribute("portalAction", portalPath);
+        model.addAttribute("portalStatusUrl", portalPath + "/ai-status");
+
+        int totalFields = project.getTemplate().getFields().size();
+        long completedFields = project.getTemplate().getFields().stream()
+            .filter(f -> existingMap.containsKey(f.getId())).count();
+        int completionPct = totalFields == 0 ? 0 : (int) Math.round((completedFields * 100.0) / totalFields);
+        model.addAttribute("totalFields", totalFields);
+        model.addAttribute("completedFields", completedFields);
+        model.addAttribute("completionPct", completionPct);
+        model.addAttribute("pendingAiCount",
+            uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
+
+        return "portal";
+    }
+
+    @PostMapping("/portal/{token}")
     public String upload(@PathVariable String token,
                          MultipartHttpServletRequest request,
                          RedirectAttributes redirect) throws IOException {
         Project project = projectRepository.findByMagicToken(token)
             .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
+        return handleUpload(project, "/portal/" + token, request, redirect);
+    }
 
+    @PostMapping("/p/{slug}")
+    public String shortUpload(@PathVariable String slug,
+                              MultipartHttpServletRequest request,
+                              RedirectAttributes redirect) throws IOException {
+        Project project = projectRepository.findBySlug(slug)
+            .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
+        return handleUpload(project, "/p/" + slug, request, redirect);
+    }
+
+    private String handleUpload(Project project, String portalPath,
+                                MultipartHttpServletRequest request,
+                                RedirectAttributes redirect) throws IOException {
         boolean aiEnabled = project.isAiEnabled();
         String language = AiLanguage.current();
         List<FormField> fields = project.getTemplate().getFields();
@@ -102,7 +131,7 @@ public class PortalController {
                         redirect.addFlashAttribute("error",
                             "\"" + field.getLabel() + "\" exceeds the maximum allowed size of "
                                 + field.getMaxFileSizeMb() + " MB.");
-                        return "redirect:/portal/" + token;
+                        return "redirect:" + portalPath;
                     }
                 }
 
@@ -112,7 +141,7 @@ public class PortalController {
                         redirect.addFlashAttribute("error",
                             "\"" + field.getLabel() + "\" has an unsupported file type. Allowed: "
                                 + field.getAllowedFileTypes() + ".");
-                        return "redirect:/portal/" + token;
+                        return "redirect:" + portalPath;
                     }
                 }
 
@@ -170,13 +199,22 @@ public class PortalController {
                 "/app/projects/" + project.getId());
         }
 
-        return "redirect:/portal/" + token + "?success";
+        return "redirect:" + portalPath + "?success";
     }
 
-    @GetMapping("/{token}/ai-status")
+    @GetMapping("/portal/{token}/ai-status")
     @ResponseBody
     public ResponseEntity<Map<String, Long>> aiStatus(@PathVariable String token) {
         return projectRepository.findByMagicToken(token)
+            .map(project -> ResponseEntity.ok(Map.of("pendingCount",
+                uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"))))
+            .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/p/{slug}/ai-status")
+    @ResponseBody
+    public ResponseEntity<Map<String, Long>> shortAiStatus(@PathVariable String slug) {
+        return projectRepository.findBySlug(slug)
             .map(project -> ResponseEntity.ok(Map.of("pendingCount",
                 uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"))))
             .orElseGet(() -> ResponseEntity.notFound().build());

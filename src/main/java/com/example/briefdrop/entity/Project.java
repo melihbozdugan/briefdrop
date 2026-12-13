@@ -34,6 +34,18 @@ public class Project {
     @Column(name = "magic_token", nullable = false, unique = true, length = 64)
     private String magicToken;
 
+    @Column(length = 100, unique = true)
+    private String slug;
+
+    @Column(name = "due_date")
+    private java.time.LocalDate dueDate;
+
+    @Column(name = "auto_reminder_enabled", nullable = false)
+    private boolean autoReminderEnabled = false;
+
+    @Column(name = "last_reminder_sent_at")
+    private java.time.LocalDateTime lastReminderSentAt;
+
     @Column(nullable = false, length = 20)
     private String status = "PENDING";
 
@@ -82,6 +94,14 @@ public class Project {
     public void setClientNote(String clientNote) { this.clientNote = clientNote; }
     public String getMagicToken() { return magicToken; }
     public void setMagicToken(String magicToken) { this.magicToken = magicToken; }
+    public String getSlug() { return slug; }
+    public void setSlug(String slug) { this.slug = slug; }
+    public java.time.LocalDate getDueDate() { return dueDate; }
+    public void setDueDate(java.time.LocalDate dueDate) { this.dueDate = dueDate; }
+    public boolean isAutoReminderEnabled() { return autoReminderEnabled; }
+    public void setAutoReminderEnabled(boolean autoReminderEnabled) { this.autoReminderEnabled = autoReminderEnabled; }
+    public java.time.LocalDateTime getLastReminderSentAt() { return lastReminderSentAt; }
+    public void setLastReminderSentAt(java.time.LocalDateTime lastReminderSentAt) { this.lastReminderSentAt = lastReminderSentAt; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public boolean isAutoChaseEmail() { return autoChaseEmail; }

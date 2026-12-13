@@ -25,6 +25,7 @@ public class SecurityConfig {
                         "/",
                         "/api/waitlist",
                         "/portal/**",
+                        "/p/**",
                         "/login",
                         "/register",
                         "/privacy",

@@ -13,6 +13,7 @@ import com.example.briefdrop.service.BriefPackagerAgent;
 import com.example.briefdrop.service.ChaserAgent;
 import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ProjectDeletionService;
+import com.example.briefdrop.service.ProjectSlugService;
 import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
@@ -33,9 +34,19 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Controller
 @RequestMapping("/app/projects")
@@ -54,6 +65,7 @@ public class ProjectController {
     private final BriefPackagerAgent briefPackagerAgent;
     private final AgentQueueService agentQueueService;
     private final ProjectDeletionService projectDeletionService;
+    private final ProjectSlugService projectSlugService;
     private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
@@ -62,7 +74,7 @@ public class ProjectController {
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
                              AgentQueueService agentQueueService, ProjectDeletionService projectDeletionService,
-                             MessageSource messageSource) {
+                             ProjectSlugService projectSlugService, MessageSource messageSource) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -76,6 +88,7 @@ public class ProjectController {
         this.briefPackagerAgent = briefPackagerAgent;
         this.agentQueueService = agentQueueService;
         this.projectDeletionService = projectDeletionService;
+        this.projectSlugService = projectSlugService;
         this.messageSource = messageSource;
     }
 
@@ -228,6 +241,7 @@ public class ProjectController {
         project.setClientNote((clientNote != null && !clientNote.isBlank()) ? clientNote.trim() : null);
         project.setAiEnabled(aiEnabled);
         project.setAutoChaseEmail(aiEnabled && autoChaseEmail);
+        projectSlugService.assignSlugIfMissing(project);
         projectRepository.save(project);
 
         Plan plan = limitService.getUserPlan(user);
@@ -560,5 +574,160 @@ public class ProjectController {
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .body(resource);
+    }
+
+    /**
+     * Streams every uploaded file for a project as a single ZIP archive. When
+     * the client also answered text fields, a {@code responses.txt} summary is
+     * added so the download is a complete brief. Only the project owner may
+     * download it; anybody else gets a 404 that does not reveal the project.
+     */
+    @GetMapping("/{id}/download-all")
+    public void downloadAll(@PathVariable Long id,
+                            @AuthenticationPrincipal UserDetails principal,
+                            HttpServletResponse response) throws IOException {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        List<UploadedFile> allFiles = uploadedFileRepository.findByProjectId(project.getId());
+        List<UploadedFile> fileEntries = allFiles.stream()
+            .filter(f -> f.getFilePath() != null && !f.getFilePath().isBlank())
+            .filter(f -> storageService.exists(f.getFilePath()))
+            .toList();
+        List<UploadedFile> textEntries = allFiles.stream()
+            .filter(f -> f.getTextValue() != null && !f.getTextValue().isBlank())
+            .toList();
+
+        if (fileEntries.isEmpty() && textEntries.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "This project has no files or text answers to download yet.");
+        }
+
+        String slug = (project.getSlug() != null && !project.getSlug().isBlank())
+            ? project.getSlug()
+            : "project-" + project.getId();
+
+        response.setContentType("application/zip");
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
+            "attachment; filename=\"" + slug + "-files.zip\"");
+
+        Set<String> usedNames = new HashSet<>();
+        try (ZipOutputStream zip = new ZipOutputStream(response.getOutputStream())) {
+            for (UploadedFile file : fileEntries) {
+                byte[] bytes;
+                try {
+                    bytes = storageService.loadBytes(file.getFilePath());
+                } catch (IOException e) {
+                    // A missing blob should not abort the whole archive.
+                    continue;
+                }
+                String rawName = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
+                    ? file.getOriginalFilename()
+                    : "file-" + file.getId();
+                String entryName = uniqueZipEntryName(sanitizeZipEntryName(rawName), usedNames);
+                zip.putNextEntry(new ZipEntry(entryName));
+                zip.write(bytes);
+                zip.closeEntry();
+            }
+
+            if (!textEntries.isEmpty()) {
+                zip.putNextEntry(new ZipEntry(uniqueZipEntryName("responses.txt", usedNames)));
+                zip.write(buildResponsesText(project, textEntries).getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+    }
+
+    /**
+     * Stores auto-reminder settings for a project and returns the values the
+     * share popover needs to render itself. A blank {@code dueDate} clears the
+     * existing date; an invalid ISO date is rejected with 400.
+     */
+    @PostMapping("/{id}/share-settings")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updateShareSettings(
+            @PathVariable Long id,
+            @RequestParam(required = false) Boolean autoReminderEnabled,
+            @RequestParam(required = false) String dueDate,
+            @AuthenticationPrincipal UserDetails principal) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (dueDate != null) {
+            if (dueDate.isBlank()) {
+                project.setDueDate(null);
+            } else {
+                try {
+                    project.setDueDate(LocalDate.parse(dueDate.trim()));
+                } catch (DateTimeParseException e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Invalid due date. Use the ISO format YYYY-MM-DD.");
+                }
+            }
+        }
+        if (autoReminderEnabled != null) {
+            project.setAutoReminderEnabled(autoReminderEnabled);
+        }
+        projectSlugService.assignSlugIfMissing(project);
+        projectRepository.save(project);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("slug", project.getSlug());
+        body.put("shortUrl", "/p/" + project.getSlug());
+        body.put("dueDate", project.getDueDate() != null ? project.getDueDate().toString() : null);
+        body.put("autoReminderEnabled", project.isAutoReminderEnabled());
+        return ResponseEntity.ok(body);
+    }
+
+    private String sanitizeZipEntryName(String rawName) {
+        String name = rawName == null ? "" : rawName;
+        name = name.replace("\r", "_").replace("\n", "_").replace("\u0000", "_");
+        // Collapse every path separator / traversal fragment into an underscore.
+        name = name.replace("\\", "/");
+        while (name.contains("../")) {
+            name = name.replace("../", "");
+        }
+        name = name.replace("/", "_").replace("\\", "_");
+        name = name.trim();
+        if (name.isEmpty() || name.equals(".") || name.equals("..")) {
+            return "file";
+        }
+        return name;
+    }
+
+    private String uniqueZipEntryName(String baseName, Set<String> usedNames) {
+        String candidate = baseName;
+        int counter = 2;
+        while (!usedNames.add(candidate.toLowerCase(Locale.ROOT))) {
+            int dot = baseName.lastIndexOf('.');
+            String stem = dot > 0 ? baseName.substring(0, dot) : baseName;
+            String extension = dot > 0 ? baseName.substring(dot) : "";
+            candidate = stem + "-" + counter + extension;
+            counter++;
+        }
+        return candidate;
+    }
+
+    private String buildResponsesText(Project project, List<UploadedFile> textEntries) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("Project: ").append(project.getName()).append('\n');
+        if (project.getClientName() != null && !project.getClientName().isBlank()) {
+            builder.append("Client: ").append(project.getClientName()).append('\n');
+        }
+        if (project.getDueDate() != null) {
+            builder.append("Due date: ").append(project.getDueDate()).append('\n');
+        }
+        builder.append('\n');
+
+        for (UploadedFile entry : textEntries) {
+            String label = (entry.getFormField() != null && entry.getFormField().getLabel() != null)
+                ? entry.getFormField().getLabel()
+                : "Answer";
+            builder.append(label).append(":\n")
+                .append(entry.getTextValue()).append("\n\n");
+        }
+        return builder.toString();
     }
 }

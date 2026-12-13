@@ -72,7 +72,7 @@
             <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed" th:text="${project.clientNote}">Note</p>
         </div>
 
-        <form method="post" th:action="@{/portal/{token}(token=${project.magicToken})}"
+        <form method="post" th:action="${portalAction}"
               enctype="multipart/form-data" class="space-y-4">
 
             <div th:each="field : ${fields}" class="bd-card p-5">
@@ -261,7 +261,7 @@
 
     <script th:if="${project.aiEnabled and pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
         (function () {
-            var statusUrl = /*[[@{/portal/{token}/ai-status(token=${project.magicToken})}]]*/ '/portal/token/ai-status';
+            var statusUrl = /*[[${portalStatusUrl}]]*/ '/portal/token/ai-status';
             var initialPending = /*[[${pendingAiCount}]]*/ 0;
             var isDirty = false;
             var form = document.querySelector('main form');
