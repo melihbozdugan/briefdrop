@@ -220,6 +220,51 @@ class AppPagesRenderTest {
     }
 
     @Test
+    void appPagesRenderFoucFreeThemeInitAndToggle() throws Exception {
+        for (String path : new String[]{"/app/dashboard", "/app/projects", "/app/settings"}) {
+            String html = mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertTrue(html.contains("localStorage.getItem('bd_theme')"),
+                    path + " must read the saved theme before first paint");
+            assertTrue(html.contains("prefers-color-scheme: dark"),
+                    path + " must follow the OS theme in system mode");
+            assertTrue(html.contains("classList.toggle('dark'"),
+                    path + " must toggle html.dark from the head script");
+            assertTrue(html.contains("html.dark"),
+                    path + " must ship the central dark stylesheet");
+            assertTrue(html.contains("data-bd-theme-toggle"),
+                    path + " must render the theme toggle");
+        }
+    }
+
+    @Test
+    void settingsRendersAppearanceOptions() throws Exception {
+        String html = mockMvc.perform(get("/app/settings"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        int cardStart = html.indexOf("id=\"bd-appearance-card\"");
+        assertTrue(cardStart > 0, "The appearance card must be rendered");
+
+        int languageStart = html.indexOf("id=\"bd-language-card\"");
+        assertTrue(languageStart > 0 && cardStart > languageStart,
+                "The appearance card must follow the language card");
+
+        int cardEnd = html.indexOf("</section>", cardStart);
+        assertTrue(cardEnd > cardStart);
+        String card = html.substring(cardStart, cardEnd);
+
+        assertTrue(card.contains("data-bd-theme-option=\"light\""), "Light option missing");
+        assertTrue(card.contains("data-bd-theme-option=\"dark\""), "Dark option missing");
+        assertTrue(card.contains("data-bd-theme-option=\"system\""), "System option missing");
+        assertTrue(card.contains(">Light<"), "Light label missing");
+        assertTrue(card.contains(">Dark<"), "Dark label missing");
+        assertTrue(card.contains(">System<"), "System label missing");
+    }
+
+    @Test
     void billingLinkIsHiddenAcrossShellWhenPricingIsOff() throws Exception {
         for (String path : new String[]{"/app/dashboard", "/app/projects", "/app/templates",
                 "/app/reminders", "/app/settings"}) {

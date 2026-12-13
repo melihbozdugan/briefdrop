@@ -79,6 +79,7 @@ class PortalRenderTest {
         seeded.setTemplate(template);
         seeded.setName("Acme Portal");
         seeded.setStatus("IN_PROGRESS");
+        seeded.setSlug("acme-portal");
         project = projectRepository.save(seeded);
     }
 
@@ -128,5 +129,18 @@ class PortalRenderTest {
                 .andExpect(content().string(containsString("Güvenli bağlantı")))
                 .andExpect(content().string(not(containsString("Ã"))))
                 .andExpect(content().string(not(containsString("â€"))));
+    }
+
+    @Test
+    void shortPortalRendersDarkModeInfrastructure() throws Exception {
+        mockMvc.perform(get("/p/acme-portal").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Acme Portal")))
+                .andExpect(content().string(containsString("localStorage.getItem('bd_theme')")))
+                .andExpect(content().string(containsString("prefers-color-scheme: dark")))
+                .andExpect(content().string(containsString("classList.toggle('dark'")))
+                .andExpect(content().string(containsString("html.dark")))
+                .andExpect(content().string(containsString("color-scheme: dark")))
+                .andExpect(content().string(containsString("data-bd-theme-toggle")));
     }
 }

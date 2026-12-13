@@ -301,9 +301,469 @@
         }
     </style>
 
+    <th:block th:replace="~{fragments/layout :: themeStyles}"></th:block>
+
     <script th:replace="~{fragments/layout :: langScript}"></script>
     <script th:replace="~{fragments/layout :: toastScript}"></script>
+    <script th:replace="~{fragments/layout :: themeScript}"></script>
 </th:block>
+
+<!--
+  themeInit: synchronous, render-blocking snippet placed as the very first
+  child of <head>. It reads the saved preference (light | dark | system) and
+  applies html.dark before the browser paints, so no white flash (FOUC).
+-->
+<th:block th:fragment="themeInit">
+    <script>
+        (function () {
+            try {
+                var mode = localStorage.getItem('bd_theme') || 'system';
+                var dark = mode === 'dark'
+                    || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                var root = document.documentElement;
+                root.classList.toggle('dark', dark);
+                root.style.colorScheme = dark ? 'dark' : 'light';
+                root.setAttribute('data-bd-theme', mode);
+            } catch (e) {
+                /* private mode / disabled storage: fall back to light */
+            }
+        })();
+    </script>
+</th:block>
+
+<!--
+  themeStyles: the single central dark-mode layer. Instead of sprinkling
+  dark: utilities across every template, html.dark remaps the existing
+  Tailwind palette plus the bd-* component classes in one place.
+-->
+<th:block th:fragment="themeStyles">
+    <style>
+        /* ---------- Theme toggle button (light base, dark override below) ---------- */
+        .bd-theme-toggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 0.5rem;
+            border: 1px solid #E2E8F0;
+            background-color: #FFFFFF;
+            color: #475569;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+        }
+        .bd-theme-toggle:hover { background-color: #F8FAFC; color: #0F172A; }
+        .bd-theme-toggle:focus-visible { outline: 2px solid #10B981; outline-offset: 2px; }
+
+        /* Keep narrow phones (320–390px) free of header overlap: the logo mark
+           stays, the wordmark yields space to the language/theme/menu controls. */
+        @media (max-width: 399px) {
+            .bd-brand-wordmark { display: none; }
+        }
+
+        /* ---------- Settings > Appearance option cards ---------- */
+        .bd-theme-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+            position: relative;
+            padding: 0.75rem 0.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid #E2E8F0;
+            background-color: #FFFFFF;
+            color: #475569;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+        }
+        .bd-theme-option:hover { border-color: #CBD5E1; background-color: #F8FAFC; }
+        .bd-theme-option:focus-visible { outline: 2px solid #10B981; outline-offset: 2px; }
+        .bd-theme-option.is-selected {
+            border-color: #059669;
+            background-color: #ECFDF5;
+            color: #065F46;
+            box-shadow: inset 0 0 0 1px #059669;
+        }
+        .bd-theme-option .bd-theme-check { position: absolute; top: 0.375rem; right: 0.375rem; width: 0.875rem; height: 0.875rem; }
+
+        /* ================= DARK LAYER ================= */
+        html.dark { color-scheme: dark; }
+
+        html.dark body {
+            background-color: #0B1120;
+            color: #E2E8F0;
+        }
+
+        html.dark body.bd-app-bg {
+            background-color: #0B1120;
+            background-image:
+                radial-gradient(64rem 22rem at 50% -12rem, rgba(16, 185, 129, 0.13), transparent 72%),
+                radial-gradient(38rem 16rem at 88% -10rem, rgba(45, 212, 191, 0.07), transparent 72%);
+            background-repeat: no-repeat;
+        }
+
+        /* Surfaces: cards, sidebar, top bars, modals, popovers, dropdowns, toasts */
+        html.dark .bd-card,
+        html.dark .bd-app-card,
+        html.dark .bg-white,
+        html.dark [class*="bg-white/"],
+        html.dark aside.bd-app-sidebar,
+        html.dark div.bd-app-topbar,
+        html.dark [data-bd-modal-panel],
+        html.dark #bd-share-popover,
+        html.dark [data-bd-notification-menu] {
+            background-color: #111827;
+            border-color: #1E293B;
+        }
+
+        /* Secondary surfaces */
+        html.dark .bg-slate-50,
+        html.dark [class*="bg-slate-50/"],
+        html.dark .bg-slate-100,
+        html.dark .bg-slate-200,
+        html.dark .bg-gray-50,
+        html.dark .bg-gray-100 {
+            background-color: #1E293B;
+        }
+
+        /* Typography */
+        html.dark .text-gray-900,
+        html.dark .text-gray-800,
+        html.dark .text-slate-900,
+        html.dark .text-slate-800 {
+            color: #F1F5F9;
+        }
+        html.dark .text-gray-700,
+        html.dark .text-gray-600,
+        html.dark .text-slate-700,
+        html.dark .text-slate-600 {
+            color: #CBD5E1;
+        }
+        html.dark .text-gray-500,
+        html.dark .text-slate-500 {
+            color: #94A3B8;
+        }
+        html.dark .text-gray-400,
+        html.dark .text-slate-400 {
+            color: #64748B;
+        }
+
+        /* Borders and dividers */
+        html.dark .border-gray-100,
+        html.dark .border-gray-200,
+        html.dark .border-gray-300,
+        html.dark .border-slate-100,
+        html.dark .border-slate-200,
+        html.dark .border-slate-300,
+        html.dark [class*="border-slate-200/"] {
+            border-color: #1E293B;
+        }
+        html.dark [class*="divide-"] > :not([hidden]) ~ :not([hidden]) {
+            border-color: #1E293B;
+        }
+
+        /* Hover states that would otherwise flash light slate */
+        html.dark [class*="hover:bg-slate-50"]:hover,
+        html.dark [class*="hover:bg-slate-100"]:hover,
+        html.dark [class*="hover:bg-gray-50"]:hover {
+            background-color: #1E293B;
+        }
+        html.dark [class*="hover:text-gray-900"]:hover,
+        html.dark [class*="hover:text-slate-900"]:hover,
+        html.dark [class*="hover:text-slate-800"]:hover {
+            color: #F1F5F9;
+        }
+
+        /* Forms */
+        html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+        html.dark textarea,
+        html.dark select,
+        html.dark .bd-input {
+            background-color: #0F172A;
+            color: #F1F5F9;
+            border-color: #334155;
+        }
+        html.dark ::placeholder { color: #64748B; }
+        html.dark input:hover,
+        html.dark textarea:hover,
+        html.dark select:hover,
+        html.dark .bd-input:hover { border-color: #475569; }
+        html.dark input:focus,
+        html.dark textarea:focus,
+        html.dark select:focus,
+        html.dark .bd-input:focus {
+            border-color: #10B981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+            outline: none;
+        }
+        html.dark select option { background-color: #0F172A; color: #F1F5F9; }
+
+        /* Buttons */
+        html.dark .bd-btn-secondary {
+            background-color: #111827;
+            color: #E2E8F0;
+            border-color: #334155;
+        }
+        html.dark .bd-btn-secondary:hover { background-color: #1E293B; border-color: #475569; }
+        html.dark .bd-btn-primary { background-color: #059669; color: #FFFFFF; }
+        html.dark .bd-btn-primary:hover { background-color: #10B981; }
+
+        /* Sidebar navigation */
+        html.dark .bd-sidebar-link { color: #94A3B8; }
+        html.dark .bd-sidebar-link:hover { background-color: #1E293B; color: #F1F5F9; }
+        html.dark .bd-sidebar-link.is-active {
+            background-color: rgba(16, 185, 129, 0.16);
+            color: #34D399;
+        }
+
+        /* Badges */
+        html.dark .bd-badge-approved {
+            color: #6EE7B7;
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: rgba(16, 185, 129, 0.38);
+        }
+        html.dark .bd-badge-pending {
+            color: #CBD5E1;
+            background-color: rgba(148, 163, 184, 0.12);
+            border-color: rgba(148, 163, 184, 0.26);
+        }
+        html.dark .bd-badge-warning {
+            color: #FCD34D;
+            background-color: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.38);
+        }
+        html.dark .bd-badge-draft {
+            color: #CBD5E1;
+            background-color: rgba(148, 163, 184, 0.10);
+            border-color: rgba(148, 163, 184, 0.22);
+        }
+
+        /* Soft tinted boxes: never leave a bright near-white block in dark mode */
+        html.dark .bg-emerald-50,
+        html.dark [class*="bg-emerald-50/"],
+        html.dark .bg-green-50 {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #6EE7B7;
+        }
+        html.dark .bg-teal-50,
+        html.dark [class*="bg-teal-50/"],
+        html.dark .bg-teal-100 {
+            background-color: rgba(20, 184, 166, 0.15);
+            border-color: rgba(20, 184, 166, 0.35);
+            color: #5EEAD4;
+        }
+        html.dark .bg-amber-50,
+        html.dark [class*="bg-amber-50/"],
+        html.dark .bg-amber-100 {
+            background-color: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.38);
+            color: #FCD34D;
+        }
+        html.dark .bg-rose-50,
+        html.dark .bg-red-50 {
+            background-color: rgba(244, 63, 94, 0.15);
+            border-color: rgba(244, 63, 94, 0.38);
+            color: #FDA4AF;
+        }
+        html.dark .bg-blue-50 {
+            background-color: rgba(59, 130, 246, 0.15);
+            border-color: rgba(59, 130, 246, 0.38);
+            color: #93C5FD;
+        }
+        html.dark .border-emerald-200,
+        html.dark .border-emerald-100 { border-color: rgba(16, 185, 129, 0.35); }
+        html.dark .border-teal-100,
+        html.dark .border-teal-200 { border-color: rgba(20, 184, 166, 0.35); }
+        html.dark .border-amber-200,
+        html.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.42); }
+        html.dark .border-red-200,
+        html.dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.42); }
+        html.dark .border-blue-200 { border-color: rgba(59, 130, 246, 0.42); }
+        html.dark .border-green-200 { border-color: rgba(16, 185, 129, 0.35); }
+
+        /* Colored text on top of those boxes */
+        html.dark .text-emerald-600,
+        html.dark .text-emerald-700 { color: #34D399; }
+        html.dark .text-emerald-800 { color: #6EE7B7; }
+        html.dark .text-green-700 { color: #6EE7B7; }
+        html.dark .text-teal-600,
+        html.dark .text-teal-700 { color: #2DD4BF; }
+        html.dark .text-teal-800 { color: #5EEAD4; }
+        html.dark .text-teal-900 { color: #99F6E4; }
+        html.dark .text-amber-500,
+        html.dark .text-amber-600,
+        html.dark .text-amber-700,
+        html.dark .text-amber-800,
+        html.dark .text-amber-900 { color: #FCD34D; }
+        html.dark .text-red-600,
+        html.dark .text-red-700 { color: #FDA4AF; }
+        html.dark .text-blue-700 { color: #93C5FD; }
+
+        /* AI "needs revision" rows (portal + project detail): high-contrast amber */
+        html.dark .bd-app-card.is-warning,
+        html.dark .is-warning {
+            border-color: rgba(245, 158, 11, 0.55);
+            background-color: rgba(245, 158, 11, 0.10);
+        }
+        html.dark .bg-amber-300 { background-color: rgba(245, 158, 11, 0.3); }
+
+        /* Portal progress ring: dark track, brighter emerald progress */
+        html.dark [data-bd-ring-root] circle:first-child { stroke: #1E293B; }
+        html.dark [data-bd-ring] { stroke: #10B981; }
+
+        /* Toasts */
+        html.dark .bd-toast {
+            background-color: #0F172A;
+            border-color: #1E293B;
+            color: #E2E8F0;
+            box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.7);
+        }
+        html.dark .bd-toast--success { border-color: rgba(16, 185, 129, 0.45); }
+        html.dark .bd-toast--info { border-color: rgba(56, 189, 248, 0.45); }
+        html.dark .bd-toast--error { border-color: rgba(244, 63, 94, 0.45); }
+
+        /* Theme switch + appearance cards: must follow the surface rules above */
+        html.dark .bd-theme-toggle {
+            background-color: #111827;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        html.dark .bd-theme-toggle:hover { background-color: #1E293B; color: #F1F5F9; }
+
+        html.dark .bd-theme-option {
+            background-color: #0F172A;
+            border-color: #1E293B;
+            color: #CBD5E1;
+        }
+        html.dark .bd-theme-option:hover { background-color: #1E293B; border-color: #334155; }
+        html.dark .bd-theme-option.is-selected {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: #10B981;
+            color: #6EE7B7;
+            box-shadow: inset 0 0 0 1px #10B981;
+        }
+
+        /* Toggle knobs stay white for contrast on the dark track */
+        html.dark span[class*="left-0.5"][class*="bg-white"] { background-color: #FFFFFF; }
+
+        /* Language pill */
+        html.dark .bd-lang-switch { background-color: #1E293B; border-color: #334155; }
+    </style>
+</th:block>
+
+<!--
+  themeScript: window.bdSetTheme('light'|'dark'|'system') and
+  window.bdToggleTheme(). Persists to localStorage, updates html.dark, keeps
+  every toggle's aria-pressed / Sun-Moon icon and the settings option cards in
+  sync, and follows the OS preference while in "system" mode.
+-->
+<script th:fragment="themeScript">
+    (function () {
+        var KEY = 'bd_theme';
+        var mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function storedMode() {
+            try {
+                var value = localStorage.getItem(KEY);
+                return (value === 'light' || value === 'dark' || value === 'system') ? value : 'system';
+            } catch (e) {
+                return 'system';
+            }
+        }
+
+        function resolved(mode) {
+            return (mode === 'dark' || (mode === 'system' && mq.matches)) ? 'dark' : 'light';
+        }
+
+        function syncButtons(mode) {
+            var dark = resolved(mode) === 'dark';
+            document.querySelectorAll('[data-bd-theme-toggle]').forEach(function (button) {
+                button.setAttribute('aria-pressed', dark ? 'true' : 'false');
+                button.setAttribute('data-bd-theme-mode', mode);
+                var sun = button.querySelector('[data-bd-theme-icon-sun]');
+                var moon = button.querySelector('[data-bd-theme-icon-moon]');
+                if (sun) { sun.classList.toggle('hidden', !dark); }
+                if (moon) { moon.classList.toggle('hidden', dark); }
+            });
+            document.querySelectorAll('[data-bd-theme-option]').forEach(function (option) {
+                var active = option.getAttribute('data-bd-theme-option') === mode;
+                option.classList.toggle('is-selected', active);
+                option.setAttribute('aria-checked', active ? 'true' : 'false');
+                var check = option.querySelector('[data-bd-theme-check]');
+                if (check) { check.classList.toggle('hidden', !active); }
+            });
+        }
+
+        function apply(mode) {
+            var theme = resolved(mode);
+            var root = document.documentElement;
+            root.classList.toggle('dark', theme === 'dark');
+            root.style.colorScheme = theme;
+            root.setAttribute('data-bd-theme', mode);
+            syncButtons(mode);
+        }
+
+        window.bdSetTheme = function (mode) {
+            if (mode !== 'light' && mode !== 'dark' && mode !== 'system') {
+                mode = 'system';
+            }
+            try { localStorage.setItem(KEY, mode); } catch (e) { /* storage unavailable */ }
+            apply(mode);
+        };
+
+        window.bdToggleTheme = function () {
+            window.bdSetTheme(resolved(storedMode()) === 'dark' ? 'light' : 'dark');
+        };
+
+        window.bdGetTheme = storedMode;
+
+        function onSystemChange() {
+            if (storedMode() === 'system') {
+                apply('system');
+            } else {
+                syncButtons(storedMode());
+            }
+        }
+
+        if (mq.addEventListener) {
+            mq.addEventListener('change', onSystemChange);
+        } else if (mq.addListener) {
+            mq.addListener(onSystemChange);
+        }
+
+        document.addEventListener('click', function (event) {
+            var target = event.target;
+            if (!target || !target.closest) {
+                return;
+            }
+            var toggle = target.closest('[data-bd-theme-toggle]');
+            if (toggle) {
+                event.preventDefault();
+                window.bdToggleTheme();
+                return;
+            }
+            var option = target.closest('[data-bd-theme-option]');
+            if (option) {
+                event.preventDefault();
+                window.bdSetTheme(option.getAttribute('data-bd-theme-option'));
+            }
+        });
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () { apply(storedMode()); });
+        } else {
+            apply(storedMode());
+        }
+    })();
+</script>
 
 <!--
   head(title[, description, path, indexable]): single head fragment for every page.
@@ -311,6 +771,7 @@
   Public pages also pass a translated description, a canonical path and indexable=true.
 -->
 <head th:fragment="head(title, description, path, indexable)">
+    <th:block th:replace="~{fragments/layout :: themeInit}"></th:block>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title th:text="${title} + ' — BriefDrop'">BriefDrop</title>
@@ -458,7 +919,7 @@
 
 <!-- langSwitch: compact EN | TR toggle, active language highlighted -->
 <div th:fragment="langSwitch"
-     class="flex shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5"
+     class="bd-lang-switch flex shrink-0 items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5"
      role="group" aria-label="Language">
     <a href="?lang=en"
        onclick="return bdSetLang(event, 'en')"
@@ -472,21 +933,42 @@
        class="inline-flex min-h-[34px] min-w-[30px] items-center justify-center rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors">TR</a>
 </div>
 
+<!--
+  themeToggle: compact icon-only Sun/Moon switch. The inline init script has
+  already applied html.dark before paint, so this button only mirrors state.
+-->
+<button th:fragment="themeToggle" type="button"
+        data-bd-theme-toggle
+        aria-pressed="false"
+        th:attr="aria-label=#{theme.toggle}"
+        title="Theme"
+        class="bd-theme-toggle shrink-0">
+    <svg data-bd-theme-icon-moon class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>
+    </svg>
+    <svg data-bd-theme-icon-sun class="hidden h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="12" cy="12" r="4"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+    </svg>
+</button>
+
 <!-- docNav: public header for static/legal pages -->
 <header th:fragment="docNav" data-bd-mobile-nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-200">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
         <div class="h-16 flex flex-nowrap items-center justify-between gap-2 sm:gap-4">
             <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
                 <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
-                <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                <span class="bd-brand-wordmark text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
             </a>
             <div class="hidden md:flex items-center gap-2 sm:gap-3 shrink-0">
                 <a th:href="@{/}" class="inline-flex px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap"
                    th:text="#{legal.backHome}">Back to home</a>
+                <div th:replace="~{fragments/layout :: themeToggle}"></div>
                 <div th:replace="~{fragments/layout :: langSwitch}"></div>
             </div>
             <div class="flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
                 <div data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
+                <div th:replace="~{fragments/layout :: themeToggle}"></div>
                 <button type="button" data-bd-mobile-toggle
                         class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
                         aria-expanded="false" aria-controls="bd-doc-mobile-menu"
@@ -544,7 +1026,7 @@
 <a th:fragment="brandMark" th:href="@{/app/dashboard}"
    class="inline-flex items-center gap-2 select-none no-underline shrink-0">
     <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
-    <span class="text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
+    <span class="bd-brand-wordmark text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
 </a>
 
 <!-- notificationBell(scope, placement): notification dropdown with unique ids per placement -->
@@ -677,7 +1159,10 @@
 
         <div class="border-t border-slate-100 px-3 py-3 space-y-3">
             <div class="flex items-center justify-between gap-2 px-1">
-                <div th:if="${user != null}" th:replace="~{fragments/layout :: notificationBell('sidebar', 'sidebar')}"></div>
+                <div class="flex items-center gap-1.5">
+                    <div th:if="${user != null}" th:replace="~{fragments/layout :: notificationBell('sidebar', 'sidebar')}"></div>
+                    <div th:replace="~{fragments/layout :: themeToggle}"></div>
+                </div>
                 <div th:replace="~{fragments/layout :: langSwitch}"></div>
             </div>
             <div th:if="${user != null}" class="px-1">
@@ -697,6 +1182,7 @@
             <div th:replace="~{fragments/layout :: brandMark}"></div>
             <div class="flex items-center gap-1.5">
                 <div data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
+                <div th:replace="~{fragments/layout :: themeToggle}"></div>
                 <div th:if="${user != null}" th:replace="~{fragments/layout :: notificationBell('mobile', 'mobile')}"></div>
                 <button type="button" data-bd-mobile-toggle
                         class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"

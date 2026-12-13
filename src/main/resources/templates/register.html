@@ -9,6 +9,7 @@
             <div class="flex items-center justify-between gap-4 mb-8">
                 <a th:replace="~{fragments/layout :: brandMark}"></a>
                 <div class="flex items-center gap-4">
+                    <div th:replace="~{fragments/layout :: themeToggle}"></div>
                     <div th:replace="~{fragments/layout :: langSwitch}"></div>
                     <a th:href="@{/}"
                        class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1">

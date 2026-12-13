@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${currentLang}" xmlns:th="http://www.thymeleaf.org" class="scroll-smooth">
 <head>
+    <th:block th:replace="~{fragments/layout :: themeInit}"></th:block>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="#{page.title}">BriefDrop | Client Content Collection</title>
@@ -157,7 +158,10 @@
         summary { list-style: none; }
     </style>
 
+    <th:block th:replace="~{fragments/layout :: themeStyles}"></th:block>
+
     <script th:replace="~{fragments/layout :: langScript}"></script>
+    <script th:replace="~{fragments/layout :: themeScript}"></script>
 </head>
 <body class="bg-[#FAFAF9] text-gray-900 font-sans antialiased">
 
@@ -174,7 +178,7 @@
                 <!-- Brand -->
                 <a th:href="@{/}" class="inline-flex items-center gap-2 select-none no-underline shrink-0" aria-label="BriefDrop home">
                     <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
-                    <span class="text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
+                    <span class="bd-brand-wordmark text-[15px] font-semibold tracking-tight text-gray-900 whitespace-nowrap">BriefDrop</span>
                 </a>
 
                 <!-- Desktop navigation -->
@@ -186,6 +190,7 @@
 
                 <!-- Desktop actions -->
                 <div class="hidden md:flex items-center gap-2 shrink-0">
+                    <div th:replace="~{fragments/layout :: themeToggle}"></div>
                     <div th:replace="~{fragments/layout :: langSwitch}"></div>
                     <a th:href="@{/login}" class="px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors whitespace-nowrap" th:text="#{nav.login}">Sign in</a>
                     <a th:href="@{/register}" class="bd-btn-primary whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
@@ -195,6 +200,7 @@
                 <div class="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
                     <a th:href="@{/register}" class="bd-btn-primary hidden sm:inline-flex text-xs px-3 py-2 whitespace-nowrap" th:text="#{nav.signup}">Start free</a>
                     <div data-bd-mobile-lang th:insert="~{fragments/layout :: langSwitch}"></div>
+                    <div th:replace="~{fragments/layout :: themeToggle}"></div>
                     <button type="button" data-bd-mobile-toggle
                             class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                             aria-expanded="false" aria-controls="bd-index-mobile-menu"

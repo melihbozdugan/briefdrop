@@ -35,10 +35,36 @@ class PublicPagesRenderTest {
                 .andExpect(content().string(containsString("https://briefdrop.io/")))
                 .andExpect(content().string(containsString("\"@type\": \"SoftwareApplication\"")))
                 .andExpect(content().string(containsString("twitter:card")))
+                .andExpect(content().string(containsString("bd_theme")))
+                .andExpect(content().string(containsString("data-bd-theme-toggle")))
+                .andExpect(content().string(containsString("html.dark")))
+                .andExpect(content().string(containsString("color-scheme: dark")))
                 .andExpect(content().string(not(containsString("id=\"pricing\""))))
                 .andExpect(content().string(not(containsString("/#pricing"))))
                 .andExpect(content().string(not(containsString(">Pricing<"))))
                 .andExpect(content().string(not(containsString("\"offers\""))));
+    }
+
+    @Test
+    void publicPagesShipFoucFreeThemeInit() throws Exception {
+        for (String path : new String[]{"/", "/login", "/register", "/privacy", "/terms", "/contact"}) {
+            String html = mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertTrue(html.contains("localStorage.getItem('bd_theme')"),
+                    path + " must read the saved theme before first paint");
+            assertTrue(html.contains("prefers-color-scheme: dark"),
+                    path + " must honour the OS theme in system mode");
+            assertTrue(html.contains("classList.toggle('dark'"),
+                    path + " must toggle html.dark synchronously in <head>");
+            assertTrue(html.contains("html.dark"),
+                    path + " must ship the central dark stylesheet");
+            if ("/".equals(path)) {
+                assertTrue(html.contains("data-bd-theme-toggle"),
+                        path + " must render the theme toggle");
+            }
+        }
     }
 
     @Test
