@@ -244,8 +244,42 @@
         .bd-sidebar-link.is-active { background-color: #ECFDF5; color: #065F46; font-weight: 600; }
         .bd-sidebar-link svg { color: currentColor; }
 
+        /*
+         * App shell layout — written as explicit CSS (not Tailwind utilities only)
+         * so the desktop sidebar can never take space in the document flow and
+         * push <main> one screen down.
+         *
+         * Desktop (>= 768px): the sidebar is pinned to the viewport (fixed) and the
+         * body is offset with padding-left instead, so <main> starts at y = 0.
+         * Mobile (< 768px): the sidebar is removed and only the sticky top bar
+         * occupies flow height above <main>.
+         */
+        aside.bd-app-sidebar { display: none; }
+        div.bd-app-topbar { position: sticky; top: 0; z-index: 50; }
+
         @media (min-width: 768px) {
-            .bd-app-body { padding-left: 15rem; }
+            body.bd-app-body {
+                padding-left: 15rem;
+                margin-top: 0;
+            }
+
+            aside.bd-app-sidebar {
+                display: flex;
+                flex-direction: column;
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                width: 15rem;
+                z-index: 30;
+            }
+
+            div.bd-app-topbar { display: none; }
+        }
+
+        @media (max-width: 767px) {
+            body.bd-app-body { padding-left: 0; }
+            aside.bd-app-sidebar { display: none; }
         }
     </style>
 
@@ -555,11 +589,18 @@
     </div>
 </div>
 
-<!-- appNav(activePage, user): desktop sidebar shell + mobile top bar -->
-<div th:fragment="appNav(activePage, user)" class="min-h-screen">
+<!--
+  appNav(activePage, user): desktop sidebar shell + mobile top bar.
 
-    <!-- Desktop sidebar -->
-    <aside class="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:z-40 md:w-60 bg-white border-r border-slate-200/80">
+  The fragment intentionally has no wrapper element: the sidebar is fixed and the
+  mobile bar is sticky, so neither may be nested in a block that reserves flow
+  height. A wrapper with min-height:100vh previously pushed <main> one full
+  screen down on every /app page.
+-->
+<th:block th:fragment="appNav(activePage, user)">
+
+    <!-- Desktop sidebar: fixed to the viewport, 0px in document flow -->
+    <aside class="bd-app-sidebar hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:z-40 md:w-60 bg-white border-r border-slate-200/80">
         <div class="h-16 flex items-center px-5 border-b border-slate-100">
             <div th:replace="~{fragments/layout :: brandMark}"></div>
         </div>
@@ -632,8 +673,8 @@
         </div>
     </aside>
 
-    <!-- Mobile top bar + collapsible menu -->
-    <div class="md:hidden sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200" data-bd-mobile-nav>
+    <!-- Mobile top bar + collapsible menu: only as tall as itself, sticky at the top -->
+    <div class="bd-app-topbar md:hidden sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-slate-200" data-bd-mobile-nav>
         <div class="h-14 px-4 flex flex-nowrap items-center justify-between gap-2">
             <div th:replace="~{fragments/layout :: brandMark}"></div>
             <div class="flex items-center gap-1.5">
@@ -739,7 +780,7 @@
             });
         })();
     </script>
-</div>
+</th:block>
 
 </body>
 </html>

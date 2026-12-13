@@ -176,6 +176,82 @@ class AppPagesRenderTest {
         }
     }
 
+    /**
+     * The app shell must never reserve a screen of flow height: the desktop
+     * sidebar is fixed, the mobile bar is sticky and <main> starts at the top.
+     */
+    @Test
+    void appShellKeepsMainAtTheTopOfThePage() throws Exception {
+        Long templateId = templateRepository
+                .findAccessibleNonAdhoc(userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId())
+                .get(0).getId();
+
+        String[] paths = {
+                "/app/dashboard",
+                "/app/projects",
+                "/app/projects/new",
+                "/app/projects/" + project.getId(),
+                "/app/projects/" + project.getId() + "/edit",
+                "/app/projects/" + project.getId() + "/link",
+                "/app/templates",
+                "/app/templates/" + templateId,
+                "/app/templates/" + templateId + "/edit",
+                "/app/reminders",
+                "/app/settings"
+        };
+
+        for (String path : paths) {
+            String html = mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertFalse(html.contains("<div class=\"min-h-screen\">"),
+                    path + " must not wrap the shell in a 100vh-tall block");
+
+            assertTrue(html.contains("aside.bd-app-sidebar"),
+                    path + " must ship the explicit sidebar CSS");
+            assertTrue(html.contains("div.bd-app-topbar"),
+                    path + " must ship the explicit mobile bar CSS");
+            assertTrue(html.contains("body.bd-app-body"),
+                    path + " must offset the content column with body padding");
+            assertTrue(html.contains("padding-left: 15rem"),
+                    path + " must push content right by exactly the sidebar width");
+            assertTrue(html.contains("position: fixed"),
+                    path + " desktop sidebar must be fixed");
+            assertTrue(html.contains("width: 15rem"),
+                    path + " desktop sidebar must be 15rem wide");
+            assertTrue(html.contains("z-index: 30"),
+                    path + " desktop sidebar must sit at z-index 30");
+
+            assertTrue(html.contains("class=\"bd-app-sidebar"), path + " sidebar class missing");
+            assertTrue(html.contains("class=\"bd-app-topbar"), path + " mobile bar class missing");
+
+            int asideIdx = html.indexOf("<aside class=\"bd-app-sidebar");
+            int mainIdx = html.indexOf("<main class=");
+            int topbarIdx = html.indexOf("data-bd-mobile-nav");
+            assertTrue(asideIdx > 0, path + " must render the sidebar");
+            assertTrue(mainIdx > asideIdx, path + " <main> must follow the sidebar, not a spacer");
+            assertTrue(topbarIdx > 0 && topbarIdx < mainIdx, path + " mobile bar must precede <main>");
+            assertTrue(html.substring(mainIdx).contains("</main>"), path + " <main> must be closed");
+        }
+    }
+
+    @Test
+    void appShellMobileMenuStartsCollapsed() throws Exception {
+        String html = mockMvc.perform(get("/app/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(html.contains("data-bd-mobile-panel class=\"hidden"),
+                "The mobile menu panel must start hidden so it adds no height");
+        assertTrue(html.contains("sticky top-0"),
+                "The mobile top bar must be sticky, not a full-height spacer");
+        assertTrue(html.contains("data-bd-mobile-lang"),
+                "The mobile language switch must stay in the top bar");
+        assertTrue(html.contains("data-bd-mobile-toggle"),
+                "The mobile menu toggle must stay wired to mobileNavScript");
+    }
+
     @Test
     void projectsListRendersProjectTitle() throws Exception {
         mockMvc.perform(get("/app/projects"))
