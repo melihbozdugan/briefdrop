@@ -115,15 +115,58 @@ class AppPagesRenderTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        int panelStart = html.indexOf("data-bd-mobile-panel");
-        int headerEnd = html.lastIndexOf("</header>");
-        assertTrue(panelStart > 0 && headerEnd > panelStart);
+        int panelStart = html.indexOf("id=\"bd-app-mobile-menu\"");
+        int mainStart = html.indexOf("<main", panelStart);
+        assertTrue(panelStart > 0 && mainStart > panelStart);
 
-        String panel = html.substring(panelStart, headerEnd);
+        String panel = html.substring(panelStart, mainStart);
         assertFalse(panel.contains("aria-label=\"Language\""),
                 "The language switch must not be duplicated inside the mobile menu panel");
+        assertFalse(panel.contains("data-bd-mobile-lang"),
+                "The mobile menu panel must not contain a second language switch");
         assertTrue(html.substring(0, panelStart).contains("data-bd-mobile-lang"),
-                "The language switch must live in the mobile header bar");
+                "The language switch must live in the mobile top bar");
+    }
+
+    @Test
+    void dashboardUsesDesktopSidebarShell() throws Exception {
+        String html = mockMvc.perform(get("/app/dashboard"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(html.contains("hidden md:flex md:flex-col md:fixed"),
+                "Desktop sidebar shell must be rendered");
+        assertTrue(html.contains("md:w-60"), "Sidebar must keep a fixed 240px width");
+        assertTrue(html.contains("/app/reminders"), "Sidebar must link to reminders");
+        assertTrue(html.contains("/app/settings"), "Sidebar must link to settings");
+    }
+
+    @Test
+    void remindersPageRendersEmptyState() throws Exception {
+        mockMvc.perform(get("/app/reminders"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<body")))
+                .andExpect(content().string(containsString("No automatic reminders yet")))
+                .andExpect(content().string(containsString("</body>")));
+    }
+
+    @Test
+    void settingsPageRendersAccountEmail() throws Exception {
+        mockMvc.perform(get("/app/settings"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<body")))
+                .andExpect(content().string(containsString(OWNER_EMAIL)))
+                .andExpect(content().string(containsString("</body>")));
+    }
+
+    @Test
+    void billingLinkIsHiddenAcrossShellWhenPricingIsOff() throws Exception {
+        for (String path : new String[]{"/app/dashboard", "/app/projects", "/app/templates",
+                "/app/reminders", "/app/settings"}) {
+            mockMvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("/app/billing"))));
+        }
     }
 
     @Test

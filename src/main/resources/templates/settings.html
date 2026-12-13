@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('settings.title')}, '', '', false)}"></head>
+<body class="bd-app-bg bd-app-body min-h-screen text-gray-900 antialiased">
+
+    <header th:replace="~{fragments/layout :: appNav('settings', ${user})}"></header>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+
+        <div class="mb-8">
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{settings.title}">Settings</h1>
+            <p class="text-sm text-slate-500 mt-1" th:text="#{settings.subtitle}">Manage your account and interface preferences.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+            <section class="bd-app-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{settings.accountTitle}">Account</h2>
+                <p class="text-xs text-slate-500 mt-1" th:text="#{settings.accountHint}">The email address associated with your workspace.</p>
+
+                <dl class="mt-5 space-y-4">
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-400" th:text="#{settings.email}">Email address</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-900 break-all" th:text="${user.email}">you@example.com</dd>
+                    </div>
+                    <div th:if="${user.fullName != null and !user.fullName.isBlank()}">
+                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-400" th:text="#{settings.name}">Name</dt>
+                        <dd class="mt-1 text-sm font-medium text-gray-900" th:text="${user.fullName}">Name</dd>
+                    </div>
+                </dl>
+
+                <p class="mt-6 text-xs text-slate-500" th:text="#{settings.emailHint}">Need to change your email? Contact support and we'll help you out.</p>
+            </section>
+
+            <section class="bd-app-card p-6">
+                <h2 class="text-base font-semibold text-gray-900" th:text="#{settings.languageTitle}">Interface language</h2>
+                <p class="text-xs text-slate-500 mt-1" th:text="#{settings.languageHint}">Choose the language used across the app.</p>
+
+                <div class="mt-5 flex items-center gap-3">
+                    <div th:replace="~{fragments/layout :: langSwitch}"></div>
+                    <span class="text-sm text-slate-600"
+                          th:text="${currentLanguage == 'tr' ? #messages.msg('settings.langTr') : #messages.msg('settings.langEn')}">English</span>
+                </div>
+
+                <div class="mt-6 flex flex-wrap gap-2">
+                    <a th:href="@{/app/settings(lang='en')}" onclick="return bdSetLang(event, 'en')"
+                       class="bd-btn-secondary" th:text="#{settings.langEn}">English</a>
+                    <a th:href="@{/app/settings(lang='tr')}" onclick="return bdSetLang(event, 'tr')"
+                       class="bd-btn-secondary" th:text="#{settings.langTr}">Türkçe</a>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <script th:replace="~{fragments/layout :: toastScript}"></script>
+</body>
+</html>

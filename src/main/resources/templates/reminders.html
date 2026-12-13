@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('reminders.title')}, '', '', false)}"></head>
+<body class="bd-app-bg bd-app-body min-h-screen text-gray-900 antialiased">
+
+    <header th:replace="~{fragments/layout :: appNav('reminders', ${user})}"></header>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+
+        <div class="mb-8">
+            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight" th:text="#{reminders.title}">Reminders</h1>
+            <p class="text-sm text-slate-500 mt-1" th:text="#{reminders.subtitle}">Automatic nudges for projects that are waiting on clients.</p>
+        </div>
+
+        <div th:if="${projects == null or projects.isEmpty()}" class="bd-app-card p-10 text-center">
+            <div class="mx-auto w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center mb-4">
+                <svg class="w-6 h-6 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2M12 21a9 9 0 100-18 9 9 0 000 18z"/>
+                </svg>
+            </div>
+            <h2 class="text-base font-semibold text-gray-900" th:text="#{reminders.emptyTitle}">No automatic reminders yet</h2>
+            <p class="mt-1 text-sm text-slate-500 max-w-md mx-auto" th:text="#{reminders.emptyDesc}">
+                Turn on automatic reminders from a project's share settings and they will show up here.
+            </p>
+            <a th:href="@{/app/projects}" class="bd-btn-primary mt-6" th:text="#{reminders.emptyCta}">Browse projects</a>
+        </div>
+
+        <div th:unless="${projects == null or projects.isEmpty()}" class="space-y-3">
+            <div th:each="p : ${projects}" class="bd-app-card p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <a th:href="@{/app/projects/{id}(id=${p.id})}"
+                               class="text-sm font-semibold text-gray-900 hover:text-teal-700 truncate transition-colors"
+                               th:text="${p.name}">Project</a>
+                            <span class="bd-badge bd-badge-approved shrink-0" th:text="#{reminders.enabled}">Auto on</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            <span th:text="#{reminders.dueDate}">Due date</span>:
+                            <span class="font-medium text-slate-700"
+                                  th:text="${p.dueDate != null ? #temporals.format(p.dueDate, 'dd MMM yyyy') : #messages.msg('reminders.noDueDate')}">—</span>
+                        </p>
+                    </div>
+                    <div class="text-xs text-slate-500 sm:text-right shrink-0">
+                        <span th:text="#{reminders.lastSent}">Last reminder</span>
+                        <div class="font-medium text-slate-700 mt-0.5"
+                             th:text="${p.lastReminderSentAt != null ? #temporals.format(p.lastReminderSentAt, 'dd MMM yyyy, HH:mm') : #messages.msg('reminders.never')}">Not sent yet</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script th:replace="~{fragments/layout :: toastScript}"></script>
+</body>
+</html>

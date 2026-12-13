@@ -26,6 +26,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("SELECT p FROM Project p WHERE p.slug IS NULL OR p.slug = ''")
     List<Project> findWithoutSlug();
 
+    List<Project> findByUserIdAndAutoReminderEnabledTrueOrderByDueDateAsc(Long userId);
+
     long countByUserId(Long userId);
 
     long countByUserIdAndStatus(Long userId, String status);

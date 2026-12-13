@@ -52,4 +52,28 @@ public class AppController {
         model.addAttribute("uploadedFileRepository", uploadedFileRepository);
         return "dashboard";
     }
+
+    /**
+     * Lists the projects that have automatic reminders switched on, including
+     * their due date and the last time a reminder went out. Scheduling details
+     * will be added in a later phase.
+     */
+    @GetMapping("/app/reminders")
+    public String reminders(@AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        List<Project> projects =
+            projectRepository.findByUserIdAndAutoReminderEnabledTrueOrderByDueDateAsc(user.getId());
+        model.addAttribute("user", user);
+        model.addAttribute("projects", projects);
+        return "reminders";
+    }
+
+    /** Account settings: email address and the interface language preference. */
+    @GetMapping("/app/settings")
+    public String settings(@AuthenticationPrincipal UserDetails principal, Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        model.addAttribute("user", user);
+        model.addAttribute("currentLanguage", org.springframework.context.i18n.LocaleContextHolder.getLocale().getLanguage());
+        return "settings";
+    }
 }
