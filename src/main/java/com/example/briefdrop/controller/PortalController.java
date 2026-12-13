@@ -71,16 +71,37 @@ public class PortalController {
                 existingMap.put(uf.getFormField().getId(), uf);
             }
         }
+
+        List<FormField> fields = project.getTemplate().getFields();
+        Map<Long, String> fieldStates = new LinkedHashMap<>();
+        List<Map<String, Object>> aiItems = new java.util.ArrayList<>();
+        for (FormField field : fields) {
+            UploadedFile uf = existingMap.get(field.getId());
+            String state = fieldState(project, uf);
+            fieldStates.put(field.getId(), state);
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("fieldId", field.getId());
+            item.put("label", field.getLabel());
+            item.put("status", state);
+            item.put("feedback", uf == null ? null : uf.getAiFeedback());
+            item.put("hasContent", hasContent(uf));
+            aiItems.add(item);
+        }
+
         model.addAttribute("project", project);
         model.addAttribute("agency", project.getUser());
-        model.addAttribute("fields", project.getTemplate().getFields());
+        model.addAttribute("fields", fields);
         model.addAttribute("existing", existing);
         model.addAttribute("existingMap", existingMap);
+        model.addAttribute("fieldStates", fieldStates);
+        model.addAttribute("aiItems", aiItems);
+        model.addAttribute("aiHasContent", aiItems.stream().anyMatch(i -> Boolean.TRUE.equals(i.get("hasContent"))));
         model.addAttribute("portalAction", portalPath);
         model.addAttribute("portalStatusUrl", portalPath + "/ai-status");
 
-        int totalFields = project.getTemplate().getFields().size();
-        long completedFields = project.getTemplate().getFields().stream()
+        int totalFields = fields.size();
+        long completedFields = fields.stream()
             .filter(f -> existingMap.containsKey(f.getId())).count();
         int completionPct = totalFields == 0 ? 0 : (int) Math.round((completedFields * 100.0) / totalFields);
         model.addAttribute("totalFields", totalFields);
@@ -90,6 +111,81 @@ public class PortalController {
             uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
 
         return "portal";
+    }
+
+    /**
+     * Human-readable state for one checklist row. States are shared between the
+     * server-rendered page and the JSON status endpoint so the polling script can
+     * update badges without a reload.
+     */
+    private String fieldState(Project project, UploadedFile file) {
+        if (file == null || !hasContent(file)) {
+            return "AWAITING";
+        }
+        if (!project.isAiEnabled()) {
+            return "PROVIDED";
+        }
+        String status = file.getAiStatus();
+        if ("APPROVED".equals(status)) {
+            return "APPROVED";
+        }
+        if ("NEEDS_FIX".equals(status)) {
+            return "NEEDS_FIX";
+        }
+        if ("ERROR".equals(status)) {
+            return "ERROR";
+        }
+        if ("DISABLED".equals(status)) {
+            return "PROVIDED";
+        }
+        return "CHECKING";
+    }
+
+    private boolean hasContent(UploadedFile file) {
+        if (file == null) {
+            return false;
+        }
+        boolean hasFile = file.getFilePath() != null && !file.getFilePath().isBlank();
+        boolean hasText = file.getTextValue() != null && !file.getTextValue().isBlank();
+        return hasFile || hasText;
+    }
+
+    private Map<String, Object> buildStatusPayload(Project project) {
+        List<FormField> fields = project.getTemplate().getFields();
+        Map<Long, UploadedFile> byField = new LinkedHashMap<>();
+        for (UploadedFile uf : uploadedFileRepository.findByProjectId(project.getId())) {
+            if (uf.getFormField() != null) {
+                byField.put(uf.getFormField().getId(), uf);
+            }
+        }
+
+        List<Map<String, Object>> items = new java.util.ArrayList<>();
+        int completed = 0;
+        for (FormField field : fields) {
+            UploadedFile uf = byField.get(field.getId());
+            String state = fieldState(project, uf);
+            boolean content = hasContent(uf);
+            if (content) {
+                completed++;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("fieldId", field.getId());
+            item.put("label", field.getLabel());
+            item.put("status", state);
+            item.put("feedback", uf == null ? null : uf.getAiFeedback());
+            item.put("hasContent", content);
+            items.add(item);
+        }
+
+        int total = fields.size();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("pendingCount",
+            uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"));
+        payload.put("totalFields", total);
+        payload.put("completedFields", completed);
+        payload.put("completionPct", total == 0 ? 0 : (int) Math.round((completed * 100.0) / total));
+        payload.put("items", items);
+        return payload;
     }
 
     @PostMapping("/portal/{token}")
@@ -204,19 +300,17 @@ public class PortalController {
 
     @GetMapping("/portal/{token}/ai-status")
     @ResponseBody
-    public ResponseEntity<Map<String, Long>> aiStatus(@PathVariable String token) {
+    public ResponseEntity<Map<String, Object>> aiStatus(@PathVariable String token) {
         return projectRepository.findByMagicToken(token)
-            .map(project -> ResponseEntity.ok(Map.of("pendingCount",
-                uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"))))
+            .map(project -> ResponseEntity.ok(buildStatusPayload(project)))
             .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/p/{slug}/ai-status")
     @ResponseBody
-    public ResponseEntity<Map<String, Long>> shortAiStatus(@PathVariable String slug) {
+    public ResponseEntity<Map<String, Object>> shortAiStatus(@PathVariable String slug) {
         return projectRepository.findBySlug(slug)
-            .map(project -> ResponseEntity.ok(Map.of("pendingCount",
-                uploadedFileRepository.countByProjectIdAndAiStatus(project.getId(), "PENDING"))))
+            .map(project -> ResponseEntity.ok(buildStatusPayload(project)))
             .orElseGet(() -> ResponseEntity.notFound().build());
     }
 

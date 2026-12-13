@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${project.name}, '', '', false)}"></head>
-<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased">
+<body class="min-h-screen bd-app-bg text-gray-900 antialiased">
 
-    <header class="bg-white border-b border-gray-200">
-        <div class="max-w-3xl mx-auto px-4 sm:px-6">
+    <header class="bg-white/90 backdrop-blur border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6">
             <div class="h-14 flex flex-nowrap items-center justify-between gap-2 sm:gap-4">
                 <span class="inline-flex items-center gap-2 select-none shrink-0">
                     <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
@@ -21,7 +21,7 @@
         </div>
     </header>
 
-    <main class="max-w-2xl mx-auto px-4 sm:px-6 py-10">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 lg:py-10">
 
         <div th:if="${error}"
              class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 text-center"
@@ -35,156 +35,237 @@
             Thanks! Your content has been submitted. You can update it anytime using this link.
         </div>
 
-        <div class="mb-6">
-            <h1 class="text-2xl font-semibold tracking-tight" th:text="${project.name}">Project Name</h1>
-            <p class="text-gray-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed — just fill in the details below.</p>
+        <!-- Title card with circular completion ring -->
+        <section class="bd-app-card p-5 sm:p-6 mb-6">
+            <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-5">
+                <div class="min-w-0">
+                    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight break-words" th:text="${project.name}">Project Name</h1>
+                    <p class="text-slate-500 mt-1 text-sm" th:text="#{portal.noAccount}">No account needed — just fill in the details below.</p>
 
-            <div th:if="${agency.company != null or agency.phone != null}"
-                 class="mt-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-xs text-gray-500">
-                <p class="text-gray-700 font-medium mb-1" th:text="#{portal.requestedBy} + ':'">Requested by:</p>
-                <p th:if="${agency.company != null}" th:text="${agency.company}">Company</p>
-                <p th:text="${agency.fullName}">Name</p>
-                <p th:if="${agency.phone != null}" th:text="${agency.phone}">Phone</p>
-                <p th:text="${agency.email}">Email</p>
-            </div>
-        </div>
+                    <div th:if="${agency.company != null or agency.phone != null}"
+                         class="mt-3 rounded-lg border border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
+                        <p class="text-gray-700 font-medium mb-1" th:text="#{portal.requestedBy} + ':'">Requested by:</p>
+                        <p th:if="${agency.company != null}" th:text="${agency.company}">Company</p>
+                        <p th:text="${agency.fullName}">Name</p>
+                        <p th:if="${agency.phone != null}" th:text="${agency.phone}">Phone</p>
+                        <p th:text="${agency.email}">Email</p>
+                    </div>
+                </div>
 
-        <!-- Completion progress (computed server-side in PortalController) -->
-        <div class="bd-card p-4 sm:p-5 mb-6">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-sm font-medium text-gray-700" th:text="#{portal.completion}">Completion</span>
-                <span class="text-sm text-gray-500">
-                    <span class="font-semibold text-gray-900" th:text="${completedFields}">0</span>
-                    <span>/</span>
-                    <span th:text="${totalFields}">0</span>
-                    <span th:text="#{portal.completed}">completed</span>
-                </span>
+                <div class="flex items-center gap-3 shrink-0 self-start sm:self-auto">
+                    <div class="relative w-20 h-20"
+                         role="progressbar"
+                         th:attr="aria-valuenow=${completionPct},aria-valuemin=0,aria-valuemax=100"
+                         data-bd-ring-root>
+                        <svg viewBox="0 0 80 80" class="w-20 h-20 -rotate-90" aria-hidden="true">
+                            <circle cx="40" cy="40" r="32" fill="none" stroke="#E2E8F0" stroke-width="7" />
+                            <circle data-bd-ring cx="40" cy="40" r="32" fill="none" stroke="#0F766E" stroke-width="7"
+                                    stroke-linecap="round" stroke-dasharray="201.06" data-circumference="201.06"
+                                    th:attr="stroke-dashoffset=${201.06 - (201.06 * completionPct / 100.0)}" />
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <span data-bd-ring-percent class="text-sm font-semibold text-gray-900"
+                                  th:text="${completionPct} + '%'">0%</span>
+                        </div>
+                    </div>
+                    <div class="text-xs leading-tight">
+                        <div class="font-semibold text-gray-900 whitespace-nowrap">
+                            <span data-bd-ring-count th:text="|${completedFields}/${totalFields}|">0/0</span>
+                            <span th:text="#{portal.ready}">Ready</span>
+                        </div>
+                        <div class="text-slate-500 mt-0.5" th:text="#{portal.completion}">Completion</div>
+                    </div>
+                </div>
             </div>
-            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden" role="progressbar"
-                 th:attr="aria-valuenow=${completionPct},aria-valuemin=0,aria-valuemax=100">
-                <div class="h-full rounded-full bg-teal-700 transition-all"
+
+            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden mt-5">
+                <div data-bd-progress-bar class="h-full rounded-full bg-teal-700 transition-all"
                      th:style="'width:' + ${completionPct} + '%'"></div>
             </div>
-        </div>
+        </section>
 
-        <div th:if="${project.clientNote != null and !#strings.isEmpty(project.clientNote)}" class="bd-card p-4 sm:p-5 mb-6 border-teal-100 bg-teal-50/40">
-            <p class="text-sm font-semibold text-teal-800 mb-1" th:text="#{portal.noteFromTeam}">Note from the team</p>
-            <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed" th:text="${project.clientNote}">Note</p>
-        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        <form method="post" th:action="${portalAction}"
-              enctype="multipart/form-data" class="space-y-4">
+            <!-- Left: compact checklist -->
+            <div class="lg:col-span-8 min-w-0">
 
-            <div th:each="field : ${fields}" class="bd-card p-5">
-                <div class="flex items-center gap-2 mb-3">
-                <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-50">
-                    <svg th:if="${field.fieldType == 'FILE'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                    <svg th:if="${field.fieldType == 'PASSWORD'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    <svg th:if="${field.fieldType == 'URL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                    <svg th:if="${field.fieldType == 'NUMBER'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
-                    <svg th:if="${field.fieldType == 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    <svg th:if="${field.fieldType != 'FILE' and field.fieldType != 'PASSWORD' and field.fieldType != 'URL' and field.fieldType != 'NUMBER' and field.fieldType != 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
-                </div>
-                    <div class="min-w-0">
-                        <label class="font-medium text-sm text-gray-900" th:text="${field.label}">Label</label>
-                        <span th:if="${field.required}" class="text-red-600 text-xs ml-1" aria-hidden="true">*</span>
-                    </div>
-                    <span th:if="${existingMap.containsKey(field.id)}"
-                          class="ml-auto text-[11px] px-2 py-0.5 rounded-full font-medium bg-green-50 text-green-700 border border-green-200 shrink-0"
-                          th:text="#{portal.provided}">
-                        Provided
-                    </span>
+                <div th:if="${project.clientNote != null and !#strings.isEmpty(project.clientNote)}"
+                     class="bd-app-card p-4 sm:p-5 mb-4 border-teal-100 bg-teal-50/40">
+                    <p class="text-sm font-semibold text-teal-800 mb-1" th:text="#{portal.noteFromTeam}">Note from the team</p>
+                    <p class="text-sm text-gray-700 whitespace-pre-line leading-relaxed" th:text="${project.clientNote}">Note</p>
                 </div>
 
-                <p th:if="${field.description}" class="text-xs text-gray-500 mb-3" th:text="${field.description}">Description</p>
+                <form method="post" th:action="${portalAction}" enctype="multipart/form-data" class="space-y-3">
 
-                <div th:if="${existingMap.containsKey(field.id)}" th:with="uf=${existingMap.get(field.id)}" class="mb-3">
-                    <div th:if="${project.aiEnabled}" class="flex flex-wrap items-center gap-2">
-                        <span th:if="${uf.aiStatus == 'APPROVED'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200" th:text="#{portal.aiVerified}">AI Verified</span>
-                        <span th:if="${uf.aiStatus == 'PENDING' or uf.aiStatus == null}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200" th:text="#{portal.aiChecking}">AI Checking...</span>
-                        <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200" th:text="#{portal.needsFix}">Needs Fix</span>
-                        <span th:if="${uf.aiStatus == 'ERROR'}"
-                              class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200" th:text="#{portal.reviewPending}">Review Pending</span>
-                    </div>
-                    <div th:if="${uf.aiStatus == 'NEEDS_FIX'}"
-                         class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 leading-relaxed"
-                         th:text="${uf.aiFeedback != null and !uf.aiFeedback.isBlank() ? uf.aiFeedback : #messages.msg('portal.needsFixHint')}">
-                        This answer needs a small correction.
-                    </div>
-                </div>
+                    <div th:each="field : ${fields}" th:with="state=${fieldStates.get(field.id)}"
+                         data-bd-field-row th:attr="data-field-id=${field.id}"
+                         class="bd-app-card p-4 sm:p-5"
+                         th:classappend="${state == 'NEEDS_FIX' ? ' is-warning border-amber-300 bg-amber-50/40' : ''}">
 
-                <p th:if="${field.fieldType == 'FILE'}" class="text-xs text-gray-500 mb-3">
-                    <span th:text="#{portal.fileLimit(${field.maxCount}, ${field.maxFileSizeMb})}">Max 1 file(s), 10 MB each</span>
-                    <span th:if="${field.allowedFileTypes != null}"> &mdash; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
-                </p>
+                        <div class="flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-slate-50 border border-slate-200/70">
+                                <svg th:if="${field.fieldType == 'FILE'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                <svg th:if="${field.fieldType == 'PASSWORD'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                <svg th:if="${field.fieldType == 'URL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                                <svg th:if="${field.fieldType == 'NUMBER'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
+                                <svg th:if="${field.fieldType == 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                <svg th:if="${field.fieldType != 'FILE' and field.fieldType != 'PASSWORD' and field.fieldType != 'URL' and field.fieldType != 'NUMBER' and field.fieldType != 'EMAIL'}" class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+                            </div>
 
-                <div th:if="${field.fieldType == 'FILE'}">
-                    <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
-                         th:with="uf=${existingMap.get(field.id)}"
-                         class="mb-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2 text-xs text-gray-700"
-                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
-                        Uploaded file
-                    </div>
-                    <div class="file-field">
-                        <div class="flex items-center gap-3 flex-wrap">
-                            <input type="file" th:id="${'file_' + field.id}" th:name="${'file_' + field.id}"
-                                   th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes},data-file-type-error=#{portal.errorFileType},data-file-size-error=#{portal.errorFileSize}"
-                                   class="sr-only"
-                                   th:required="${field.required and !existingMap.containsKey(field.id)}">
-                            <label th:for="${'file_' + field.id}"
-                                   class="inline-flex items-center gap-2 rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 transition-colors cursor-pointer">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                                <span th:text="#{portal.chooseFile}">Choose File</span>
-                            </label>
-                            <span class="file-name text-xs text-gray-500" th:text="#{portal.noFileChosen}">No file chosen</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <label class="font-medium text-sm text-gray-900" th:for="${field.fieldType == 'FILE' ? 'file_' + field.id : 'text_' + field.id}"
+                                               th:text="${field.label}">Label</label>
+                                        <span th:if="${field.required}" class="text-red-600 text-xs ml-1" aria-hidden="true">*</span>
+                                        <p th:if="${field.description}" class="text-xs text-slate-500 mt-0.5 leading-relaxed" th:text="${field.description}">Description</p>
+                                    </div>
+                                    <span data-bd-badge class="bd-badge shrink-0"
+                                          th:classappend="${state == 'APPROVED' ? 'bd-badge-approved' : (state == 'NEEDS_FIX' ? 'bd-badge-warning' : (state == 'CHECKING' ? 'bd-badge-pending animate-pulse' : 'bd-badge-pending'))}"
+                                          th:text="${state == 'APPROVED' ? #messages.msg('portal.statusApproved') : (state == 'NEEDS_FIX' ? #messages.msg('portal.statusNeedsRevision') : (state == 'CHECKING' ? #messages.msg('portal.statusChecking') : (state == 'PROVIDED' ? #messages.msg('portal.provided') : (state == 'ERROR' ? #messages.msg('portal.reviewPending') : #messages.msg('portal.statusAwaiting')))))}">Awaiting</span>
+                                </div>
+
+                                <div data-bd-feedback
+                                     class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 leading-relaxed"
+                                     th:classappend="${state == 'NEEDS_FIX' ? '' : 'hidden'}"
+                                     th:text="${state == 'NEEDS_FIX' ? (existingMap.get(field.id) != null and existingMap.get(field.id).aiFeedback != null and !existingMap.get(field.id).aiFeedback.isBlank() ? existingMap.get(field.id).aiFeedback : #messages.msg('portal.needsFixHint')) : ''}">
+                                    This answer needs a small correction.
+                                </div>
+
+                                <div th:if="${field.fieldType == 'FILE'}" class="mt-3">
+                                    <p class="text-xs text-slate-500 mb-2">
+                                        <span th:text="#{portal.fileLimit(${field.maxCount}, ${field.maxFileSizeMb})}">Max 1 file(s), 10 MB each</span>
+                                        <span th:if="${field.allowedFileTypes != null}"> &middot; <span th:text="${field.allowedFileTypes}">.png,.jpg</span></span>
+                                    </p>
+
+                                    <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
+                                         th:with="uf=${existingMap.get(field.id)}"
+                                         class="mb-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-gray-700 break-all"
+                                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
+                                        Uploaded file
+                                    </div>
+
+                                    <div class="file-field">
+                                        <div class="flex items-center gap-3 flex-wrap">
+                                            <input type="file" th:id="${'file_' + field.id}" th:name="${'file_' + field.id}"
+                                                   th:attr="data-max-size-mb=${field.maxFileSizeMb},data-allowed-types=${field.allowedFileTypes},data-file-type-error=#{portal.errorFileType},data-file-size-error=#{portal.errorFileSize}"
+                                                   class="sr-only"
+                                                   th:required="${field.required and !existingMap.containsKey(field.id)}">
+                                            <label th:for="${'file_' + field.id}"
+                                                   class="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-teal-800 transition-colors cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                                <span th:text="#{portal.chooseFile}">Choose File</span>
+                                            </label>
+                                            <span class="file-name text-xs text-slate-500 break-all" th:text="#{portal.noFileChosen}">No file chosen</span>
+                                        </div>
+                                        <p class="file-error hidden mt-2 text-xs text-red-600"></p>
+                                    </div>
+
+                                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
+                                         class="mt-2 text-xs text-emerald-700 flex items-center gap-2">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        <span th:text="${#messages.msg('portal.uploadedPrefix') + ' ' + uf.originalFilename}">Uploaded</span>
+                                    </div>
+                                </div>
+
+                                <div th:unless="${field.fieldType == 'FILE'}" class="mt-3">
+                                    <input th:if="${field.fieldType == 'PASSWORD'}" type="password" th:id="${'text_' + field.id}" th:name="${'text_' + field.id}"
+                                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
+                                           class="bd-input">
+                                    <input th:if="${field.fieldType == 'URL'}" type="url" th:id="${'text_' + field.id}" th:name="${'text_' + field.id}"
+                                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText ?: 'https://...'}"
+                                           class="bd-input">
+                                    <input th:if="${field.fieldType == 'NUMBER'}" type="number" th:id="${'text_' + field.id}" th:name="${'text_' + field.id}"
+                                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
+                                           class="bd-input">
+                                    <input th:if="${field.fieldType == 'EMAIL'}" type="email" th:id="${'text_' + field.id}" th:name="${'text_' + field.id}"
+                                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
+                                           class="bd-input">
+                                    <textarea th:if="${field.fieldType == 'TEXT' or field.fieldType == 'LONG_TEXT'}" th:id="${'text_' + field.id}" th:name="${'text_' + field.id}" rows="4"
+                                              data-bd-word-counter
+                                              th:text="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
+                                              th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
+                                              class="bd-input resize-y"></textarea>
+
+                                    <div th:if="${field.fieldType == 'TEXT' or field.fieldType == 'LONG_TEXT'}"
+                                         class="mt-1.5 flex items-center gap-2 text-[11px] text-slate-500">
+                                        <span data-bd-word-count>0</span>
+                                        <span th:text="#{portal.words}">words</span>
+                                        <span data-bd-typing class="hidden text-emerald-600" th:text="#{portal.typing}">Typing...</span>
+                                    </div>
+
+                                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"
+                                         class="mt-2 text-xs text-emerald-700 flex items-center gap-2">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        <span th:text="#{portal.previously}">Previously provided</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <p class="file-error hidden mt-2 text-xs text-red-600"></p>
                     </div>
-                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
-                         class="mt-2 text-xs text-green-700 flex items-center gap-2">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span th:text="${#messages.msg('portal.uploadedPrefix') + ' ' + uf.originalFilename}">Uploaded</span>
-                    </div>
-                </div>
 
-                <div th:unless="${field.fieldType == 'FILE'}">
-                    <input th:if="${field.fieldType == 'PASSWORD'}" type="password" th:name="${'text_' + field.id}"
-                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
-                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                           class="bd-input">
-                    <input th:if="${field.fieldType == 'URL'}" type="url" th:name="${'text_' + field.id}"
-                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
-                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText ?: 'https://...'}"
-                           class="bd-input">
-                    <input th:if="${field.fieldType == 'NUMBER'}" type="number" th:name="${'text_' + field.id}"
-                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
-                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                           class="bd-input">
-                    <input th:if="${field.fieldType == 'EMAIL'}" type="email" th:name="${'text_' + field.id}"
-                           th:value="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
-                           th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                           class="bd-input">
-                    <textarea th:if="${field.fieldType == 'TEXT'}" th:name="${'text_' + field.id}" rows="4"
-                              th:text="${existingMap.containsKey(field.id) ? existingMap.get(field.id).textValue : ''}"
-                              th:required="${field.required and !existingMap.containsKey(field.id)}" th:placeholder="${field.placeholderText}"
-                              class="bd-input resize-y"></textarea>
-                    <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.textValue != null}"
-                         class="mt-2 text-xs text-green-700 flex items-center gap-2">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                        <span th:text="#{portal.previously}">Previously provided</span>
-                    </div>
-                </div>
+                    <button type="submit" class="bd-btn-primary w-full !py-3.5 !text-base" th:text="#{portal.submit}">
+                        Submit Content
+                    </button>
+                </form>
+
+                <p class="text-center text-slate-400 text-xs mt-6"><span th:text="#{portal.poweredBy}">Powered by</span> <span class="text-teal-700 font-medium">BriefDrop</span> &mdash; <span th:text="#{portal.secureDelivery}">Secure content delivery.</span></p>
             </div>
 
-            <button type="submit" class="bd-btn-primary w-full !py-3.5 !text-base" th:text="#{portal.submit}">
-                Submit Content
-            </button>
-        </form>
+            <!-- Right: live AI check panel -->
+            <aside class="lg:col-span-4 min-w-0">
+                <div class="lg:sticky lg:top-6">
+                    <section class="bd-app-card p-5">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/>
+                            </svg>
+                            <h2 class="text-sm font-semibold text-gray-900" th:text="#{portal.aiPanelTitle}">AI Check</h2>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1" th:text="#{portal.aiPanelSubtitle}">Live verification of everything you send.</p>
 
-        <p class="text-center text-gray-400 text-xs mt-6"><span th:text="#{portal.poweredBy}">Powered by</span> <span class="text-teal-700 font-medium">BriefDrop</span> &mdash; <span th:text="#{portal.secureDelivery}">Secure content delivery.</span></p>
+                        <div th:if="${!project.aiEnabled}" class="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-600 leading-relaxed"
+                             th:text="#{portal.aiOffNote}">
+                            AI checks are turned off for this project.
+                        </div>
+
+                        <div th:if="${project.aiEnabled}" id="bd-ai-list" class="mt-4 divide-y divide-slate-100">
+                            <p id="bd-ai-empty"
+                               th:if="${!aiHasContent}"
+                               class="py-2 text-xs text-slate-500 leading-relaxed"
+                               th:text="#{portal.aiPanelEmpty}">
+                                As you upload files, AI will check them here live.
+                            </p>
+                            <div th:each="item : ${aiItems}" th:if="${item['hasContent']}"
+                                 th:with="itemState=${item['status']}"
+                                 class="flex items-start gap-2 py-2.5">
+                                <span th:if="${itemState == 'APPROVED'}" class="text-emerald-600 text-sm font-bold leading-5 shrink-0" aria-hidden="true">&#10003;</span>
+                                <span th:if="${itemState == 'NEEDS_FIX'}" class="text-amber-500 text-sm font-bold leading-5 shrink-0" aria-hidden="true">&#9888;</span>
+                                <span th:if="${itemState != 'APPROVED' and itemState != 'NEEDS_FIX'}" class="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" th:classappend="${itemState == 'CHECKING' ? '!bg-emerald-500 animate-pulse' : ''}" aria-hidden="true"></span>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-medium text-gray-900 truncate" th:text="${item['label']}">Field</p>
+                                    <p class="text-[11px] text-slate-500 leading-snug break-words"
+                                       th:text="${itemState == 'APPROVED' ? #messages.msg('portal.aiApprovedShort') : (itemState == 'NEEDS_FIX' ? (item['feedback'] != null and !#strings.isEmpty(item['feedback']) ? item['feedback'] : #messages.msg('portal.needsFixHint')) : (itemState == 'CHECKING' ? #messages.msg('portal.aiChecking') : (itemState == 'ERROR' ? #messages.msg('portal.reviewPending') : (itemState == 'PROVIDED' ? #messages.msg('portal.provided') : #messages.msg('portal.statusAwaiting')))))}">
+                                        Looks good
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 border-t border-slate-100 pt-3 flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/>
+                            </svg>
+                            <span th:text="#{portal.aiPanelSecure}">Secure link &middot; No account required</span>
+                        </div>
+                    </section>
+                </div>
+            </aside>
+        </div>
     </main>
 
     <script>
@@ -257,21 +338,200 @@
                 });
             });
         })();
+
+        /* Live word counter with a short-lived "typing" hint */
+        (function () {
+            var counters = document.querySelectorAll('textarea[data-bd-word-counter]');
+            counters.forEach(function (input) {
+                var wrapper = input.parentElement;
+                var countEl = wrapper ? wrapper.querySelector('[data-bd-word-count]') : null;
+                var typingEl = wrapper ? wrapper.querySelector('[data-bd-typing]') : null;
+                var hideTimer = null;
+
+                function countWords() {
+                    var text = (input.value || '').trim();
+                    return text.length === 0 ? 0 : text.split(/\s+/).length;
+                }
+
+                function update() {
+                    if (countEl) {
+                        countEl.textContent = String(countWords());
+                    }
+                }
+
+                update();
+
+                input.addEventListener('input', function () {
+                    update();
+                    if (!typingEl) {
+                        return;
+                    }
+                    typingEl.classList.remove('hidden');
+                    if (hideTimer) {
+                        window.clearTimeout(hideTimer);
+                    }
+                    hideTimer = window.setTimeout(function () {
+                        typingEl.classList.add('hidden');
+                    }, 1200);
+                });
+            });
+        })();
     </script>
 
     <script th:if="${project.aiEnabled and pendingAiCount != null and pendingAiCount > 0}" th:inline="javascript">
         (function () {
             var statusUrl = /*[[${portalStatusUrl}]]*/ '/portal/token/ai-status';
             var initialPending = /*[[${pendingAiCount}]]*/ 0;
-            var isDirty = false;
-            var form = document.querySelector('main form');
+            var labels = {
+                approved: /*[[#{portal.statusApproved}]]*/ 'Approved',
+                needsFix: /*[[#{portal.statusNeedsRevision}]]*/ 'Needs revision',
+                checking: /*[[#{portal.statusChecking}]]*/ 'Checking...',
+                awaiting: /*[[#{portal.statusAwaiting}]]*/ 'Awaiting',
+                provided: /*[[#{portal.provided}]]*/ 'Provided',
+                error: /*[[#{portal.reviewPending}]]*/ 'Review pending',
+                approvedShort: /*[[#{portal.aiApprovedShort}]]*/ 'Looks good',
+                needsFixHint: /*[[#{portal.needsFixHint}]]*/ 'This answer needs a small correction. Please update it and submit again.',
+                empty: /*[[#{portal.aiPanelEmpty}]]*/ 'As you upload files, AI will check them here live.'
+            };
 
+            var form = document.querySelector('main form');
+            var isDirty = false;
             if (form) {
                 ['input', 'change'].forEach(function (eventName) {
                     form.addEventListener(eventName, function () {
                         isDirty = true;
                     }, true);
                 });
+            }
+
+            var ring = document.querySelector('[data-bd-ring]');
+            var ringRoot = document.querySelector('[data-bd-ring-root]');
+            var ringPercent = document.querySelector('[data-bd-ring-percent]');
+            var ringCount = document.querySelector('[data-bd-ring-count]');
+            var progressBar = document.querySelector('[data-bd-progress-bar]');
+            var list = document.getElementById('bd-ai-list');
+
+            function badgeLabel(status) {
+                switch (status) {
+                    case 'APPROVED': return labels.approved;
+                    case 'NEEDS_FIX': return labels.needsFix;
+                    case 'CHECKING': return labels.checking;
+                    case 'PROVIDED': return labels.provided;
+                    case 'ERROR': return labels.error;
+                    default: return labels.awaiting;
+                }
+            }
+
+            function badgeClass(status) {
+                var base = 'bd-badge shrink-0 ';
+                if (status === 'APPROVED') return base + 'bd-badge-approved';
+                if (status === 'NEEDS_FIX') return base + 'bd-badge-warning';
+                if (status === 'CHECKING') return base + 'bd-badge-pending animate-pulse';
+                return base + 'bd-badge-pending';
+            }
+
+            function reasonFor(item) {
+                switch (item.status) {
+                    case 'APPROVED': return labels.approvedShort;
+                    case 'NEEDS_FIX': return item.feedback && item.feedback.trim() ? item.feedback : labels.needsFixHint;
+                    case 'CHECKING': return labels.checking;
+                    case 'PROVIDED': return labels.provided;
+                    case 'ERROR': return labels.error;
+                    default: return labels.awaiting;
+                }
+            }
+
+            function updateRing(completed, total) {
+                var pct = total > 0 ? Math.round((completed * 100) / total) : 0;
+                if (ring) {
+                    var circumference = parseFloat(ring.getAttribute('data-circumference') || '201.06');
+                    ring.setAttribute('stroke-dashoffset', String(circumference - (circumference * pct / 100)));
+                }
+                if (ringPercent) ringPercent.textContent = pct + '%';
+                if (ringCount) ringCount.textContent = completed + '/' + total;
+                if (progressBar) progressBar.style.width = pct + '%';
+                if (ringRoot) ringRoot.setAttribute('aria-valuenow', String(pct));
+            }
+
+            function updateRow(item) {
+                var row = document.querySelector('[data-bd-field-row][data-field-id="' + item.fieldId + '"]');
+                if (!row) return;
+
+                var badge = row.querySelector('[data-bd-badge]');
+                if (badge) {
+                    badge.textContent = badgeLabel(item.status);
+                    badge.className = badgeClass(item.status);
+                }
+
+                var feedback = row.querySelector('[data-bd-feedback]');
+                row.classList.toggle('is-warning', item.status === 'NEEDS_FIX');
+                row.classList.toggle('border-amber-300', item.status === 'NEEDS_FIX');
+                row.classList.toggle('bg-amber-50/40', item.status === 'NEEDS_FIX');
+                if (feedback) {
+                    if (item.status === 'NEEDS_FIX') {
+                        feedback.textContent = reasonFor(item);
+                        feedback.classList.remove('hidden');
+                    } else {
+                        feedback.textContent = '';
+                        feedback.classList.add('hidden');
+                    }
+                }
+            }
+
+            function renderPanel(items) {
+                if (!list) return;
+                list.textContent = '';
+                var visible = items.filter(function (item) { return item.hasContent; });
+
+                if (visible.length === 0) {
+                    var p = document.createElement('p');
+                    p.className = 'py-2 text-xs text-slate-500 leading-relaxed';
+                    p.textContent = labels.empty;
+                    list.appendChild(p);
+                    return;
+                }
+
+                visible.forEach(function (item) {
+                    var row = document.createElement('div');
+                    row.className = 'flex items-start gap-2 py-2.5';
+
+                    var icon = document.createElement('span');
+                    icon.setAttribute('aria-hidden', 'true');
+                    if (item.status === 'APPROVED') {
+                        icon.className = 'text-emerald-600 text-sm font-bold leading-5 shrink-0';
+                        icon.textContent = '\u2713';
+                    } else if (item.status === 'NEEDS_FIX') {
+                        icon.className = 'text-amber-500 text-sm font-bold leading-5 shrink-0';
+                        icon.textContent = '\u26A0';
+                    } else {
+                        icon.className = 'mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 '
+                            + (item.status === 'CHECKING' ? 'animate-pulse bg-emerald-500' : 'bg-slate-400');
+                    }
+
+                    var body = document.createElement('div');
+                    body.className = 'min-w-0';
+
+                    var title = document.createElement('p');
+                    title.className = 'text-xs font-medium text-gray-900 truncate';
+                    title.textContent = item.label || '';
+
+                    var reason = document.createElement('p');
+                    reason.className = 'text-[11px] text-slate-500 leading-snug break-words';
+                    reason.textContent = reasonFor(item);
+
+                    body.appendChild(title);
+                    body.appendChild(reason);
+                    row.appendChild(icon);
+                    row.appendChild(body);
+                    list.appendChild(row);
+                });
+            }
+
+            function apply(data) {
+                if (!data || !Array.isArray(data.items)) return;
+                data.items.forEach(updateRow);
+                renderPanel(data.items);
+                updateRing(data.completedFields || 0, data.totalFields || 0);
             }
 
             var timer = window.setInterval(function () {
@@ -283,10 +543,14 @@
                         return response.ok ? response.json() : null;
                     })
                     .then(function (data) {
-                        if (data && typeof data.pendingCount === 'number' && data.pendingCount < initialPending) {
-                            window.clearInterval(timer);
-                            window.location.reload();
+                        if (!data || typeof data.pendingCount !== 'number') {
+                            return;
                         }
+                        apply(data);
+                        if (data.pendingCount === 0 && data.pendingCount < initialPending) {
+                            window.clearInterval(timer);
+                        }
+                        initialPending = data.pendingCount;
                     })
                     .catch(function () { });
             }, 5000);

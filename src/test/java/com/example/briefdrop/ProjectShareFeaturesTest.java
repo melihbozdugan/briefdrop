@@ -31,6 +31,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -129,16 +130,62 @@ class ProjectShareFeaturesTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Acme Rebrand Share")))
                 .andExpect(content().string(containsString("action=\"/p/" + slug + "\"")))
-                .andExpect(content().string(containsString("Choose File")));
+                .andExpect(content().string(containsString("Choose File")))
+                .andExpect(content().string(containsString("lg:grid-cols-12")))
+                .andExpect(content().string(containsString("data-bd-ring")));
 
         mockMvc.perform(get("/portal/" + project.getMagicToken()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Acme Rebrand Share")))
-                .andExpect(content().string(containsString("Choose File")));
+                .andExpect(content().string(containsString("Choose File")))
+                .andExpect(content().string(containsString("AI Check")));
 
         mockMvc.perform(get("/p/" + slug).param("lang", "tr"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Dosya Seç")));
+                .andExpect(content().string(containsString("Dosya Seç")))
+                .andExpect(content().string(containsString("AI Kontrolü")))
+                .andExpect(content().string(containsString("kelime")));
+    }
+
+    @Test
+    void portalHighlightsNeedsFixRowsAndShowsInlineFeedback() throws Exception {
+        UploadedFile answer = new UploadedFile();
+        answer.setProject(project);
+        answer.setFormField(textField);
+        answer.setTextValue("Too short.");
+        answer.setAiStatus("NEEDS_FIX");
+        answer.setAiFeedback("Please write at least 200 words.");
+        uploadedFileRepository.save(answer);
+
+        mockMvc.perform(get("/p/" + slug).param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("is-warning")))
+                .andExpect(content().string(containsString("Please write at least 200 words.")))
+                .andExpect(content().string(containsString("Needs revision")))
+                .andExpect(content().string(not(containsString("Ã"))));
+    }
+
+    @Test
+    void aiStatusEndpointReportsPerFieldStates() throws Exception {
+        String storageKey = storeFile("logo-content");
+        UploadedFile file = new UploadedFile();
+        file.setProject(project);
+        file.setFormField(fileField);
+        file.setFilePath(storageKey);
+        file.setOriginalFilename("logo.png");
+        file.setAiStatus("APPROVED");
+        uploadedFileRepository.save(file);
+
+        mockMvc.perform(get("/p/" + slug + "/ai-status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalFields").value(2))
+                .andExpect(jsonPath("$.completedFields").value(1))
+                .andExpect(jsonPath("$.items[0].status").value("APPROVED"))
+                .andExpect(jsonPath("$.items[1].status").value("AWAITING"));
+
+        mockMvc.perform(get("/portal/" + project.getMagicToken() + "/ai-status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingCount").value(0));
     }
 
     @Test

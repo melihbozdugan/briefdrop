@@ -97,10 +97,36 @@ class PortalRenderTest {
     }
 
     @Test
+    void portalRendersTwoColumnLayoutWithRingAndAiPanel() throws Exception {
+        mockMvc.perform(get("/portal/" + project.getMagicToken()).param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("lg:grid-cols-12")))
+                .andExpect(content().string(containsString("lg:col-span-8")))
+                .andExpect(content().string(containsString("lg:col-span-4")))
+                .andExpect(content().string(containsString("lg:sticky")))
+                .andExpect(content().string(containsString("data-bd-ring")))
+                .andExpect(content().string(containsString("data-bd-ring-percent")))
+                .andExpect(content().string(containsString("data-bd-progress-bar")))
+                .andExpect(content().string(containsString("AI Check")))
+                .andExpect(content().string(containsString("As you upload files, AI will check them here live.")))
+                .andExpect(content().string(containsString("Secure link")))
+                .andExpect(content().string(containsString("data-bd-word-counter")))
+                .andExpect(content().string(containsString("data-bd-word-count")))
+                .andExpect(content().string(containsString("words")))
+                .andExpect(content().string(not(containsString("Ã"))))
+                .andExpect(content().string(not(containsString("â€"))));
+    }
+
+    @Test
     void portalRendersTurkishUploadButton() throws Exception {
         mockMvc.perform(get("/portal/" + project.getMagicToken()).param("lang", "tr"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Dosya Seç")))
-                .andExpect(content().string(containsString("Dosya seçilmedi")));
+                .andExpect(content().string(containsString("Dosya seçilmedi")))
+                .andExpect(content().string(containsString("AI Kontrolü")))
+                .andExpect(content().string(containsString("kelime")))
+                .andExpect(content().string(containsString("Güvenli bağlantı")))
+                .andExpect(content().string(not(containsString("Ã"))))
+                .andExpect(content().string(not(containsString("â€"))));
     }
 }
