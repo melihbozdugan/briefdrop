@@ -383,14 +383,114 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
         List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
+
+        // Guarantee the short link exists before rendering preview/share actions.
+        if (project.getSlug() == null || project.getSlug().isBlank()) {
+            projectSlugService.assignSlugIfMissing(project);
+            projectRepository.save(project);
+        }
+
+        // One pass over the uploads: group them per checklist field and derive the
+        // row state, so the template never has to scan the file list per row.
+        Map<Long, List<UploadedFile>> filesByField = new LinkedHashMap<>();
+        for (UploadedFile file : files) {
+            if (file.getFormField() != null && file.getFormField().getId() != null) {
+                filesByField.computeIfAbsent(file.getFormField().getId(), key -> new java.util.ArrayList<>())
+                    .add(file);
+            }
+        }
+
+        Map<Long, String> fieldStates = new LinkedHashMap<>();
+        long completedItems = 0;
+        if (project.getTemplate() != null && project.getTemplate().getFields() != null) {
+            for (FormField field : project.getTemplate().getFields()) {
+                List<UploadedFile> entries = filesByField.getOrDefault(field.getId(), List.of());
+                String state = itemState(project.isAiEnabled(), entries);
+                fieldStates.put(field.getId(), state);
+                if (!"AWAITING".equals(state)) {
+                    completedItems++;
+                }
+            }
+        }
+
+        long totalItems = fieldStates.size();
+        int percent = totalItems == 0 ? 0 : (int) Math.round((completedItems * 100.0) / totalItems);
+
+        boolean downloadable = files.stream().anyMatch(file ->
+            (file.getFilePath() != null && !file.getFilePath().isBlank()
+                && storageService.exists(file.getFilePath()))
+            || (file.getTextValue() != null && !file.getTextValue().isBlank()));
+
+        String shortUrl = shortUrl(project);
+
         model.addAttribute("project", project);
         model.addAttribute("files", files);
+        model.addAttribute("filesByField", filesByField);
+        model.addAttribute("fieldStates", fieldStates);
+        model.addAttribute("completedItems", completedItems);
+        model.addAttribute("totalItems", totalItems);
+        model.addAttribute("progressPercent", percent);
+        model.addAttribute("downloadable", downloadable);
+        model.addAttribute("shortUrl", shortUrl);
         model.addAttribute("pendingAiCount", files.stream()
             .filter(f -> "PENDING".equals(f.getAiStatus())).count());
         model.addAttribute("agentLogs", agentLogRepository.findByProjectIdOrderByCreatedAtDesc(project.getId()));
         model.addAttribute("user", user);
         return "project-detail";
+    }
+
+    /** Absolute {@code /p/{slug}} URL for the share popover and the preview button. */
+    private String shortUrl(Project project) {
+        if (project.getSlug() == null || project.getSlug().isBlank()) {
+            return null;
+        }
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+            .path("/p/")
+            .path(project.getSlug())
+            .toUriString();
+    }
+
+    /**
+     * Shares its vocabulary with the client portal ({@code APPROVED},
+     * {@code NEEDS_FIX}, {@code CHECKING}, {@code PROVIDED}, {@code ERROR},
+     * {@code AWAITING}) so the badge wording stays consistent everywhere.
+     */
+    private String itemState(boolean aiEnabled, List<UploadedFile> entries) {
+        List<UploadedFile> content = entries.stream()
+            .filter(this::hasContent)
+            .toList();
+        if (content.isEmpty()) {
+            return "AWAITING";
+        }
+        if (content.stream().anyMatch(f -> "NEEDS_FIX".equals(f.getAiStatus()))) {
+            return "NEEDS_FIX";
+        }
+        if (content.stream().anyMatch(f -> "ERROR".equals(f.getAiStatus()))) {
+            return "ERROR";
+        }
+        if (!aiEnabled) {
+            return "PROVIDED";
+        }
+        boolean allApproved = content.stream().allMatch(f -> "APPROVED".equals(f.getAiStatus()));
+        if (allApproved) {
+            return "APPROVED";
+        }
+        boolean allDisabled = content.stream().allMatch(f -> "DISABLED".equals(f.getAiStatus()));
+        if (allDisabled) {
+            return "PROVIDED";
+        }
+        return "CHECKING";
+    }
+
+    private boolean hasContent(UploadedFile file) {
+        if (file == null) {
+            return false;
+        }
+        boolean hasFile = file.getFilePath() != null && !file.getFilePath().isBlank();
+        boolean hasText = file.getTextValue() != null && !file.getTextValue().isBlank();
+        return hasFile || hasText;
     }
 
     @GetMapping("/{id}/ai-status")

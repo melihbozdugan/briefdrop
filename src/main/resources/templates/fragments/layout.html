@@ -281,6 +281,24 @@
             body.bd-app-body { padding-left: 0; }
             aside.bd-app-sidebar { display: none; }
         }
+
+        /*
+         * Share popover: anchored under the trigger on desktop, a full-width
+         * sheet pinned inside the viewport on mobile so it never overflows.
+         * The ID selector wins over Tailwind's utility classes on purpose.
+         */
+        @media (max-width: 767px) {
+            #bd-share-popover {
+                position: fixed;
+                left: 1rem;
+                right: 1rem;
+                bottom: 1rem;
+                top: auto;
+                width: auto;
+                max-width: calc(100vw - 2rem);
+                z-index: 60;
+            }
+        }
     </style>
 
     <script th:replace="~{fragments/layout :: langScript}"></script>

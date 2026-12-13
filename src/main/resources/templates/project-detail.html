@@ -14,151 +14,286 @@
              class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
              th:text="${error}">Error</div>
 
-        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-8">
-            <div class="min-w-0">
-                <a th:href="@{/app/projects}" class="text-sm text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-3">
-                    <span aria-hidden="true">&larr;</span> <span th:text="#{proj.backToProjects}">Back to Projects</span>
-                </a>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight truncate" th:text="${project.name}">Project</h1>
-                    <span class="text-[11px] px-2 py-0.5 rounded-full font-medium border shrink-0"
-                          th:classappend="${project.autoChaseEmail ? 'bg-teal-50 text-teal-700 border-teal-200' : 'bg-gray-100 text-gray-600 border-gray-200'}"
-                          th:text="${project.autoChaseEmail ? #messages.msg('proj.autoEmailOn') : #messages.msg('proj.manualReview')}">Auto AI Email: ON</span>
-                    <span th:if="${!project.aiEnabled}"
-                          class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-gray-600 border-gray-200 shrink-0" th:text="#{proj.aiDisabled}">AI Disabled (Privacy Mode)</span>
+        <!-- ===== Header card: identity, status, progress, primary actions ===== -->
+        <section class="bd-app-card p-5 sm:p-6 mb-6">
+
+            <a th:href="@{/app/projects}"
+               class="text-sm text-slate-500 hover:text-gray-900 transition-colors inline-flex items-center gap-1 mb-3">
+                <span aria-hidden="true">&larr;</span>
+                <span th:text="#{proj.backToProjects}">Back to Projects</span>
+            </a>
+
+            <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
+                <div class="min-w-0">
+                    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight break-words" th:text="${project.name}">Project</h1>
+
+                    <div class="flex flex-wrap items-center gap-2 mt-2">
+                        <span class="bd-badge"
+                              th:classappend="${project.status == 'COMPLETED' ? 'bd-badge-approved' : (project.status == 'IN_PROGRESS' ? 'bd-badge-pending' : 'bd-badge-draft')}"
+                              th:text="${project.status == 'COMPLETED' ? #messages.msg('proj.statusCompleted') : (project.status == 'IN_PROGRESS' ? #messages.msg('proj.statusInProgress') : #messages.msg('proj.statusPending'))}">Pending</span>
+
+                        <span data-bd-due-badge
+                              class="bd-badge bd-badge-pending"
+                              th:classappend="${project.dueDate == null ? 'hidden' : ''}">
+                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 3v3m8-3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/>
+                            </svg>
+                            <span th:text="#{proj.dueDate}">Due date</span>
+                            <span class="font-semibold" data-bd-due-value
+                                  th:text="${project.dueDate != null ? #temporals.format(project.dueDate, 'dd MMM yyyy') : ''}"></span>
+                        </span>
+
+                        <span th:if="${!project.aiEnabled}" class="bd-badge bd-badge-draft"
+                              th:text="#{proj.aiDisabled}">AI Disabled (Privacy Mode)</span>
+                        <span th:if="${project.autoChaseEmail}" class="bd-badge bd-badge-approved"
+                              th:text="#{proj.autoEmailOn}">Auto AI Email: ON</span>
+                    </div>
+
+                    <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
+                       class="text-sm text-slate-500 mt-2 break-words"
+                       th:text="${(project.clientName != null and !project.clientName.isBlank() ? project.clientName : '') +
+                                 (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' · ' : '') +
+                                 (project.clientEmail != null and !project.clientEmail.isBlank() ? project.clientEmail : '')}">Client contact</p>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        <span th:text="${project.template.name}">Template</span>
+                        <span aria-hidden="true">&middot;</span>
+                        <span th:text="${#temporals.format(project.createdAt, 'dd MMM yyyy')}">Date</span>
+                    </p>
+
+                    <div class="mt-4 max-w-sm" data-bd-progress>
+                        <div class="flex items-center justify-between gap-3 text-[11px] text-slate-500 mb-1">
+                            <span th:text="#{proj.progressCount(${completedItems}, ${totalItems})}">0/0 items</span>
+                            <span th:text="#{proj.percentComplete(${progressPercent})}">0% complete</span>
+                        </div>
+                        <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full bg-emerald-600 transition-all"
+                                 th:style="'width:' + ${progressPercent} + '%'"></div>
+                        </div>
+                    </div>
                 </div>
-                <p th:if="${(project.clientName != null and !project.clientName.isBlank()) or (project.clientEmail != null and !project.clientEmail.isBlank())}"
-                   class="text-sm text-gray-500 mt-1"
-                   th:text="${(project.clientName != null and !project.clientName.isBlank() ? project.clientName : '') +
-                             (project.clientName != null and !project.clientName.isBlank() and project.clientEmail != null and !project.clientEmail.isBlank() ? ' · ' : '') +
-                             (project.clientEmail != null and !project.clientEmail.isBlank() ? project.clientEmail : '')}">Client contact</p>
-                <div class="flex items-center gap-2 flex-wrap mt-2">
-                    <span class="text-xs px-2 py-0.5 rounded-full font-medium border"
-                          th:classappend="${project.status == 'COMPLETED' ? 'bg-green-50 text-green-700 border-green-200' : (project.status == 'IN_PROGRESS' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')}"
-                          th:text="${project.status}">PENDING</span>
-                    <span class="text-xs text-gray-500" th:text="${project.template.name}">Template</span>
-                    <span class="text-gray-300" aria-hidden="true">&middot;</span>
-                    <span class="text-xs text-gray-500" th:text="${#temporals.format(project.createdAt, 'dd MMM yyyy')}">Date</span>
+
+                <!-- Primary action bar: wraps cleanly on mobile -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0 lg:justify-end">
+
+                    <a th:href="${shortUrl}" target="_blank" rel="noopener" class="bd-btn-secondary"
+                       th:attr="aria-label=#{proj.preview}">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
+                            <circle cx="12" cy="12" r="2.75"/>
+                        </svg>
+                        <span th:text="#{proj.preview}">Preview</span>
+                    </a>
+
+                    <div class="relative" data-bd-share-root>
+                        <button type="button" data-bd-share-toggle aria-expanded="false" aria-controls="bd-share-popover"
+                                class="bd-btn-secondary">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.7 13.3l6.6-3.6M8.7 10.7l6.6 3.6"/>
+                                <circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/>
+                            </svg>
+                            <span th:text="#{proj.share}">Share</span>
+                        </button>
+
+                        <!-- Share popover: short link, reminder toggle, due date -->
+                        <div id="bd-share-popover" data-bd-share-popover
+                             th:attr="data-bd-share-settings-url=@{/app/projects/{id}/share-settings(id=${project.id})}"
+                             class="hidden absolute left-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] bd-app-card p-4 z-[60]">
+
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <h2 class="text-sm font-semibold text-gray-900" th:text="#{proj.share.title}">Share with your client</h2>
+                                <button type="button" data-bd-share-close
+                                        class="-mr-1 -mt-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                                        th:attr="aria-label=#{proj.share.close}">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <input type="hidden" data-bd-csrf
+                                   th:attr="data-name=${_csrf.parameterName},value=${_csrf.token}" />
+
+                            <label for="bd-share-url" class="block text-xs font-medium text-slate-600 mb-1"
+                                   th:text="#{proj.share.shortLink}">Short portal link</label>
+                            <div class="flex items-center gap-2">
+                                <input id="bd-share-url" data-bd-share-url type="text" readonly
+                                       class="bd-input text-xs font-mono truncate"
+                                       th:value="${shortUrl}" />
+                                <button type="button" data-bd-share-copy class="bd-btn-secondary shrink-0"
+                                        th:attr="data-copied-toast=#{proj.share.copied}">
+                                    <span th:text="#{proj.share.copy}">Copy</span>
+                                </button>
+                            </div>
+
+                            <div class="mt-4 flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-medium text-slate-700" th:text="#{proj.share.autoReminder}">Automatic reminders</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed"
+                                       th:text="#{proj.share.autoReminderHint}">Email the client when items are still missing.</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                                    <input type="checkbox" data-bd-reminder-toggle class="sr-only peer"
+                                           role="switch" th:checked="${project.autoReminderEnabled}" />
+                                    <span class="w-10 h-5 rounded-full bg-slate-200 peer-checked:bg-emerald-600 transition-colors"></span>
+                                    <span class="absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5"></span>
+                                </label>
+                            </div>
+
+                            <div class="mt-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="bd-share-due" class="text-xs font-medium text-slate-700"
+                                           th:text="#{proj.share.dueDate}">Due date</label>
+                                    <button type="button" data-bd-due-clear
+                                            class="text-[11px] font-medium text-slate-500 hover:text-gray-900 underline-offset-2 hover:underline"
+                                            th:text="#{proj.share.clearDate}">Clear</button>
+                                </div>
+                                <input id="bd-share-due" data-bd-due-input type="date" class="bd-input mt-1"
+                                       th:value="${project.dueDate}" />
+                                <p class="text-[11px] text-slate-500 mt-1" th:text="#{proj.share.dueDateHint}">Reminders are timed against this date.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a th:if="${downloadable}"
+                       th:href="@{/app/projects/{id}/download-all(id=${project.id})}"
+                       data-bd-download-all
+                       th:attr="data-download-toast=#{proj.downloadAllStarted}"
+                       class="bd-btn-primary">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/>
+                        </svg>
+                        <span th:text="#{proj.downloadAll}">Download all</span>
+                    </a>
+                    <button th:unless="${downloadable}" type="button" disabled
+                            th:attr="title=#{proj.downloadAllHint}"
+                            class="bd-btn-primary opacity-50 cursor-not-allowed">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/>
+                        </svg>
+                        <span th:text="#{proj.downloadAll}">Download all</span>
+                    </button>
                 </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+
+            <!-- Secondary actions: quiet, wrap freely, never crowd the primary bar -->
+            <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                <a th:href="@{/app/projects/{id}/edit(id=${project.id})}"
+                   class="text-xs font-semibold text-slate-600 hover:text-gray-900 rounded-md px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
+                   th:text="#{proj.editTitle}">Edit Project</a>
+
+                <a th:if="${project.template.user != null}"
+                   th:href="@{/app/templates/{tid}/edit(tid=${project.template.id})}"
+                   class="text-xs font-semibold text-slate-600 hover:text-gray-900 rounded-md px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
+                   th:text="#{proj.customizeFields}">Customize fields</a>
+
                 <form th:if="${project.clientEmail != null and !project.clientEmail.isBlank()}"
                       th:action="@{/app/projects/{id}/chase(id=${project.id})}"
                       method="post" class="inline">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                    <button type="submit" class="bd-btn-secondary">
-                        <svg class="w-4 h-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                        <span th:text="#{proj.sendReminder}">Send Smart Reminder</span>
-                    </button>
+                    <button type="submit"
+                            class="text-xs font-semibold text-slate-600 hover:text-gray-900 rounded-md px-2.5 py-1.5 hover:bg-slate-50 transition-colors cursor-pointer"
+                            th:text="#{proj.sendReminder}">Send Smart Reminder</button>
                 </form>
-                <a th:href="@{/app/projects/{id}/link(id=${project.id})}" class="bd-btn-primary" th:text="#{proj.getLink}">
-                    Get Client Link
-                </a>
-                <a th:href="@{/app/projects/{id}/edit(id=${project.id})}" class="bd-btn-secondary" th:text="#{proj.editTitle}">
-                    Edit Project
-                </a>
-                <form th:action="@{/app/projects/{id}/delete(id=${project.id})}" method="post" class="inline"
+
+                <form th:action="@{/app/projects/{id}/delete(id=${project.id})}" method="post" class="inline ml-auto"
                       onsubmit="return confirm(this.dataset.confirm);"
                       th:attr="data-confirm=#{proj.deleteConfirm}">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <button type="submit"
-                            class="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                            class="text-xs font-semibold text-red-600 hover:text-red-700 rounded-md px-2.5 py-1.5 hover:bg-red-50 transition-colors cursor-pointer"
                             th:text="#{proj.delete}">Delete</button>
                 </form>
             </div>
-        </div>
+        </section>
 
-        <div class="space-y-3">
-            <div th:each="field : ${project.template.fields}" class="bd-card p-5">
-                <div class="flex items-center gap-3 mb-3">
-                    <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                         th:classappend="${field.fieldType == 'FILE' ? 'bg-green-50 text-green-700' : (field.fieldType == 'PASSWORD' ? 'bg-amber-50 text-amber-700' : (field.fieldType == 'URL' ? 'bg-teal-50 text-teal-700' : (field.fieldType == 'NUMBER' ? 'bg-cyan-50 text-cyan-700' : 'bg-blue-50 text-blue-700')))}">
-                        <svg th:if="${field.fieldType == 'FILE'}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <svg th:if="${field.fieldType == 'PASSWORD'}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-                        <svg th:if="${field.fieldType == 'TEXT'}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        <svg th:if="${field.fieldType == 'URL'}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                        <svg th:if="${field.fieldType == 'NUMBER'}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/></svg>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="font-medium text-sm text-gray-900" th:text="${field.label}">Label</p>
-                        <p class="text-xs text-gray-500 mt-0.5" th:text="${field.description}">Desc</p>
-                    </div>
-                    <span class="text-[11px] text-gray-400 font-mono uppercase tracking-wide shrink-0" th:text="${field.fieldType}">TYPE</span>
-                </div>
+        <!-- ===== Compact checklist rows ===== -->
+        <div class="space-y-2.5">
+            <div th:each="field : ${project.template.fields}"
+                 th:with="state=${fieldStates[field.id]}, entries=${filesByField[field.id]}"
+                 class="bd-app-card p-4"
+                 th:classappend="${state == 'NEEDS_FIX' ? 'is-warning border-amber-300 bg-amber-50/40' : ''}">
 
-                <div th:each="uf : ${files}" th:if="${uf.formField.id == field.id}">
-                    <div th:if="${uf.filePath != null}" class="mt-2 p-3 rounded-lg bg-gray-50 border border-gray-200">
-                        <div class="flex items-center justify-between gap-3">
-                            <p class="text-xs text-gray-700 flex items-center gap-2 min-w-0">
-                                <svg class="w-3.5 h-3.5 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                <span class="truncate font-medium" th:text="${uf.originalFilename}">filename</span>
-                                <span class="text-gray-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 0, 1) + ' KB'}">0 KB</span>
-                            </p>
-                            <a th:href="@{/app/projects/{pid}/files/{fid}(pid=${project.id}, fid=${uf.id})}"
-                               class="shrink-0 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer">
-                                <span th:text="#{proj.download}">Download</span>
-                            </a>
+                <div class="flex items-start gap-3">
+                    <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                          th:classappend="${state == 'NEEDS_FIX' ? 'bg-amber-100 text-amber-700' : (state == 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-50 text-slate-600')}">
+                        <svg th:switch="${field.fieldType}" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path th:case="'FILE'" stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            <path th:case="'PASSWORD'" stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                            <path th:case="'URL'" stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                            <path th:case="'NUMBER'" stroke-linecap="round" stroke-linejoin="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+                            <path th:case="*" stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </span>
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-gray-900 break-words" th:text="${field.label}">Label</p>
+                                <p th:if="${field.description != null and !#strings.isEmpty(field.description)}"
+                                   class="text-xs text-slate-500 mt-0.5 leading-relaxed break-words"
+                                   th:text="${field.description}">Description</p>
+                            </div>
+
+                            <span class="bd-badge shrink-0"
+                                  th:classappend="${state == 'APPROVED' ? 'bd-badge-approved' : (state == 'NEEDS_FIX' ? 'bd-badge-warning' : (state == 'PROVIDED' or state == 'CHECKING' ? 'bd-badge-pending' : (state == 'ERROR' ? 'bd-badge-warning' : 'bd-badge-draft')))}"
+                                  th:text="${state == 'APPROVED' ? #messages.msg('proj.statusApproved') : (state == 'NEEDS_FIX' ? #messages.msg('proj.statusNeedsRevision') : (state == 'PROVIDED' ? #messages.msg('proj.statusProvided') : (state == 'CHECKING' ? #messages.msg('proj.statusChecking') : (state == 'ERROR' ? #messages.msg('proj.statusError') : #messages.msg('proj.statusAwaiting')))))}">Awaiting</span>
                         </div>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <span th:if="${uf.aiStatus == 'APPROVED'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200" th:text="#{proj.aiApproved}">AI Approved</span>
-                            <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200" th:text="#{proj.needsFix}">Needs Fix</span>
-                            <span th:if="${uf.aiStatus == 'ERROR'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300" th:text="#{proj.aiError}">AI Error</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR' and uf.aiStatus != 'DISABLED'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200" th:text="#{proj.aiChecking}">AI Checking</span>
-                            <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
-                                  th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
-                                  method="post" class="inline">
-                                <button type="submit"
-                                        class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer" th:text="#{proj.sendFixEmail}">Send Fix Email</button>
-                            </form>
-                            <form th:if="${uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}"
-                                  th:action="@{/app/projects/{pid}/files/{fid}/retry-ai(pid=${project.id}, fid=${uf.id})}"
-                                  method="post" class="inline">
-                                <button type="submit"
-                                        class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer" th:text="#{proj.retryAi}">Retry AI</button>
-                            </form>
+
+                        <p th:if="${state == 'AWAITING'}" class="text-xs text-slate-400 mt-2"
+                           th:text="#{proj.statusAwaiting}">Awaiting</p>
+
+                        <div th:each="uf : ${entries}" class="mt-2">
+                            <div th:if="${uf.filePath != null and !#strings.isEmpty(uf.filePath)}"
+                                 class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                                <p class="text-xs text-slate-700 flex items-center gap-2 min-w-0">
+                                    <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span class="truncate font-medium" th:text="${uf.originalFilename}">filename</span>
+                                    <span class="text-slate-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 0, 1) + ' KB'}">0 KB</span>
+                                </p>
+                                <a th:href="@{/app/projects/{pid}/files/{fid}(pid=${project.id}, fid=${uf.id})}"
+                                   class="shrink-0 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                                   th:text="#{proj.download}">Download</a>
+                            </div>
+
+                            <div th:if="${uf.textValue != null and !#strings.isEmpty(uf.textValue)}"
+                                 class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                                <p class="text-[11px] font-medium text-slate-500 mb-0.5" th:text="#{proj.textAnswerLabel}">Text answer</p>
+                                <p class="text-xs text-gray-800 leading-relaxed break-words" th:text="${uf.textValue}">text</p>
+                            </div>
+
+                            <div th:if="${uf.aiFeedback != null and !#strings.isEmpty(uf.aiFeedback)}"
+                                 class="mt-1.5 rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2">
+                                <p class="text-[11px] font-semibold text-amber-800" th:text="#{proj.aiFeedbackLabel}">AI feedback</p>
+                                <p class="text-xs text-amber-900 leading-relaxed mt-0.5" th:text="${uf.aiFeedback}">feedback</p>
+                            </div>
+
+                            <div class="mt-1.5 flex flex-wrap items-center gap-2"
+                                 th:if="${uf.aiStatus == 'NEEDS_FIX' or uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}">
+                                <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
+                                      th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
+                                      method="post" class="inline">
+                                    <button type="submit"
+                                            class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                                            th:text="#{proj.sendFixEmail}">Send Fix Email</button>
+                                </form>
+                                <form th:if="${uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}"
+                                      th:action="@{/app/projects/{pid}/files/{fid}/retry-ai(pid=${project.id}, fid=${uf.id})}"
+                                      method="post" class="inline">
+                                    <button type="submit"
+                                            class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                                            th:text="#{proj.retryAi}">Retry AI</button>
+                                </form>
+                            </div>
                         </div>
-                        <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"
-                           class="mt-2 text-xs text-gray-600 leading-relaxed" th:text="${uf.aiFeedback}">feedback</p>
-                    </div>
-                    <div th:if="${uf.textValue != null}" class="mt-2 p-3 rounded-lg bg-gray-50 border border-gray-200">
-                        <p class="text-xs text-gray-600 flex items-start gap-2">
-                            <svg class="w-3.5 h-3.5 mt-0.5 text-teal-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            <span class="text-gray-800 break-all" th:text="${uf.textValue}">text</span>
-                        </p>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <span th:if="${uf.aiStatus == 'APPROVED'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-emerald-50 text-emerald-700 border-emerald-200" th:text="#{proj.aiApproved}">AI Approved</span>
-                            <span th:if="${uf.aiStatus == 'NEEDS_FIX'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-red-50 text-red-700 border-red-200" th:text="#{proj.needsFix}">Needs Fix</span>
-                            <span th:if="${uf.aiStatus == 'ERROR'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-gray-100 text-red-700 border-gray-300" th:text="#{proj.aiError}">AI Error</span>
-                            <span th:if="${uf.aiStatus != 'APPROVED' and uf.aiStatus != 'NEEDS_FIX' and uf.aiStatus != 'ERROR' and uf.aiStatus != 'DISABLED'}"
-                                  class="text-[11px] px-2 py-0.5 rounded-full font-medium border bg-amber-50 text-amber-700 border-amber-200" th:text="#{proj.aiChecking}">AI Checking</span>
-                            <form th:if="${uf.aiStatus == 'NEEDS_FIX' and project.clientEmail != null and !project.clientEmail.isBlank()}"
-                                  th:action="@{/app/projects/{pid}/files/{fid}/send-fix-email(pid=${project.id}, fid=${uf.id})}"
-                                  method="post" class="inline">
-                                <button type="submit"
-                                        class="text-[11px] font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-md px-2.5 py-1 transition-colors cursor-pointer" th:text="#{proj.sendFixEmail}">Send Fix Email</button>
-                            </form>
-                            <form th:if="${uf.aiStatus == 'ERROR' or uf.aiStatus == 'PENDING'}"
-                                  th:action="@{/app/projects/{pid}/files/{fid}/retry-ai(pid=${project.id}, fid=${uf.id})}"
-                                  method="post" class="inline">
-                                <button type="submit"
-                                        class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer" th:text="#{proj.retryAi}">Retry AI</button>
-                            </form>
-                        </div>
-                        <p th:if="${uf.aiFeedback != null and !uf.aiFeedback.isBlank()}"
-                           class="mt-2 text-xs text-gray-600 leading-relaxed" th:text="${uf.aiFeedback}">feedback</p>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div th:if="${project.aiEnabled}" class="bd-card p-5 mt-6">
+        <div th:if="${project.aiEnabled}" class="bd-app-card p-5 mt-6">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2">
                     <svg class="w-4 h-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -190,7 +325,7 @@
             </p>
         </div>
 
-        <div class="bd-card p-5 mt-6">
+        <div class="bd-app-card p-5 mt-6">
             <div class="flex items-center gap-2 mb-4">
                 <svg class="w-4 h-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 <h2 class="text-sm font-semibold text-gray-900" th:text="#{proj.agentActivity}">AI Agent Activity</h2>
@@ -216,6 +351,183 @@
         </div>
 
     </main>
+
+    <!-- Share popover behaviour: copy link, reminder toggle, due date persistence -->
+    <script th:inline="javascript">
+        (function () {
+            var root = document.querySelector('[data-bd-share-root]');
+            if (!root) {
+                return;
+            }
+            var trigger = root.querySelector('[data-bd-share-toggle]');
+            var popover = root.querySelector('[data-bd-share-popover]');
+            if (!trigger || !popover) {
+                return;
+            }
+
+            var settingsUrl = popover.getAttribute('data-bd-share-settings-url');
+            var csrf = popover.querySelector('[data-bd-csrf]');
+            var urlInput = popover.querySelector('[data-bd-share-url]');
+            var copyBtn = popover.querySelector('[data-bd-share-copy]');
+            var reminder = popover.querySelector('[data-bd-reminder-toggle]');
+            var dueInput = popover.querySelector('[data-bd-due-input]');
+            var dueClear = popover.querySelector('[data-bd-due-clear]');
+            var dueBadge = document.querySelector('[data-bd-due-badge]');
+            var dueValue = document.querySelector('[data-bd-due-value]');
+            var copiedToast = copyBtn ? (copyBtn.getAttribute('data-copied-toast') || '') : '';
+
+            function toast(message, type) {
+                if (typeof window.bdToast === 'function' && message) {
+                    window.bdToast(message, type);
+                }
+            }
+
+            function setOpen(open) {
+                popover.classList.toggle('hidden', !open);
+                trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            trigger.addEventListener('click', function (event) {
+                event.stopPropagation();
+                setOpen(popover.classList.contains('hidden'));
+            });
+
+            popover.querySelectorAll('[data-bd-share-close]').forEach(function (button) {
+                button.addEventListener('click', function () { setOpen(false); });
+            });
+
+            popover.addEventListener('click', function (event) { event.stopPropagation(); });
+            document.addEventListener('click', function () { setOpen(false); });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') { setOpen(false); }
+            });
+
+            function updateDueBadge(iso) {
+                if (!dueBadge || !dueValue) { return; }
+                if (!iso) {
+                    dueBadge.classList.add('hidden');
+                    dueValue.textContent = '';
+                    return;
+                }
+                var date = new Date(iso + 'T00:00:00');
+                dueValue.textContent = isNaN(date.getTime())
+                    ? iso
+                    : date.toLocaleDateString(document.documentElement.lang || 'en',
+                        { day: '2-digit', month: 'short', year: 'numeric' });
+                dueBadge.classList.remove('hidden');
+            }
+
+            function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    return navigator.clipboard.writeText(text);
+                }
+                return new Promise(function (resolve, reject) {
+                    var area = document.createElement('textarea');
+                    area.value = text;
+                    area.setAttribute('readonly', '');
+                    area.style.position = 'fixed';
+                    area.style.opacity = '0';
+                    document.body.appendChild(area);
+                    area.select();
+                    try {
+                        var ok = document.execCommand('copy');
+                        document.body.removeChild(area);
+                        ok ? resolve() : reject(new Error('copy-failed'));
+                    } catch (error) {
+                        document.body.removeChild(area);
+                        reject(error);
+                    }
+                });
+            }
+
+            if (copyBtn && urlInput) {
+                copyBtn.addEventListener('click', function () {
+                    copyText(urlInput.value).then(function () {
+                        toast(copiedToast, 'success');
+                    }).catch(function () {
+                        urlInput.focus();
+                        urlInput.select();
+                        toast(/*[[#{proj.share.copyFailed}]]*/ 'Could not copy the link.', 'error');
+                    });
+                });
+            }
+
+            function post(params) {
+                var body = new URLSearchParams();
+                if (csrf) {
+                    body.append(csrf.getAttribute('data-name') || '_csrf', csrf.value);
+                }
+                Object.keys(params).forEach(function (key) { body.append(key, params[key]); });
+                return fetch(settingsUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        'Accept': 'application/json'
+                    },
+                    body: body.toString()
+                }).then(function (response) {
+                    if (!response.ok) { throw new Error('HTTP ' + response.status); }
+                    return response.json();
+                });
+            }
+
+            if (reminder) {
+                reminder.addEventListener('change', function () {
+                    var wanted = reminder.checked;
+                    post({ autoReminderEnabled: wanted }).then(function (data) {
+                        reminder.checked = data.autoReminderEnabled;
+                        toast(/*[[#{proj.share.saved}]]*/ 'Sharing settings saved.', 'success');
+                    }).catch(function () {
+                        reminder.checked = !wanted;
+                        toast(/*[[#{proj.share.saveFailed}]]*/ 'Could not save sharing settings.', 'error');
+                    });
+                });
+            }
+
+            if (dueInput) {
+                function saveDue(value, revertTo) {
+                    post({ dueDate: value }).then(function (data) {
+                        updateDueBadge(data.dueDate);
+                        dueInput.value = data.dueDate || '';
+                        toast(/*[[#{proj.share.dueDateSaved}]]*/ 'Due date updated.', 'success');
+                    }).catch(function () {
+                        dueInput.value = revertTo || '';
+                        toast(/*[[#{proj.share.saveFailed}]]*/ 'Could not save sharing settings.', 'error');
+                    });
+                }
+
+                dueInput.addEventListener('change', function () {
+                    saveDue(dueInput.value, dueInput.getAttribute('data-bd-previous') || '');
+                });
+                dueInput.addEventListener('focus', function () {
+                    dueInput.setAttribute('data-bd-previous', dueInput.value || '');
+                });
+
+                if (dueClear) {
+                    dueClear.addEventListener('click', function () {
+                        dueInput.value = '';
+                        saveDue('', '');
+                    });
+                }
+            }
+        })();
+    </script>
+
+    <script>
+        (function () {
+            var link = document.querySelector('[data-bd-download-all]');
+            if (!link) {
+                return;
+            }
+            link.addEventListener('click', function () {
+                var message = link.getAttribute('data-download-toast');
+                if (typeof window.bdToast === 'function' && message) {
+                    window.bdToast(message, 'success');
+                }
+            });
+        })();
+    </script>
 
     <script th:if="${project.aiEnabled and project.aiBriefSummary != null and !project.aiBriefSummary.isBlank()}" th:inline="javascript">
         (function () {

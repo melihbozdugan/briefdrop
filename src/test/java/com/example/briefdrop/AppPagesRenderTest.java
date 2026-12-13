@@ -379,6 +379,38 @@ class AppPagesRenderTest {
     }
 
     @Test
+    void projectDetailRendersHeaderProgressShareAndDownloadActions() throws Exception {
+        String html = mockMvc.perform(get("/app/projects/" + project.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/app/billing"))))
+                .andExpect(content().string(containsString("data-bd-progress")))
+                .andExpect(content().string(containsString("h-1.5 w-full rounded-full bg-slate-100")))
+                .andExpect(content().string(containsString("bg-emerald-600")))
+                .andExpect(content().string(containsString("0/1 items")))
+                .andExpect(content().string(containsString("target=\"_blank\"")))
+                .andExpect(content().string(containsString("rel=\"noopener\"")))
+                .andExpect(content().string(containsString("data-bd-share-popover")))
+                .andExpect(content().string(containsString("data-bd-share-toggle")))
+                .andExpect(content().string(containsString("data-bd-reminder-toggle")))
+                .andExpect(content().string(containsString("data-bd-due-input")))
+                .andExpect(content().string(containsString("data-bd-due-badge")))
+                .andExpect(content().string(containsString("share-settings")))
+                .andExpect(content().string(containsString("Preview")))
+                .andExpect(content().string(containsString("Share")))
+                .andExpect(content().string(containsString("Download all")))
+                .andReturn().getResponse().getContentAsString();
+
+        // The detail handler assigns a slug on demand, so preview/share always work.
+        assertTrue(html.contains("/p/"), "Preview must point at the short portal link");
+
+        // No uploads yet: the download action must be disabled instead of 404ing.
+        assertTrue(html.contains("cursor-not-allowed"),
+                "Download all must render as a disabled button without content");
+        assertFalse(html.contains("/download-all\""),
+                "No download-all link may be rendered before the client submits something");
+    }
+
+    @Test
     void projectNewFormRenders() throws Exception {
         mockMvc.perform(get("/app/projects/new"))
                 .andExpect(status().isOk())

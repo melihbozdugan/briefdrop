@@ -125,6 +125,79 @@ class ProjectShareFeaturesTest {
     }
 
     @Test
+    void detailRendersPhase5HeaderSharePopoverAndDisabledDownload() throws Exception {
+        String html = mockMvc.perform(get("/app/projects/" + project.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-bd-progress")))
+                .andExpect(content().string(containsString("h-1.5 w-full rounded-full bg-slate-100")))
+                .andExpect(content().string(containsString("bg-emerald-600")))
+                .andExpect(content().string(containsString("0/2 items")))
+                .andExpect(content().string(containsString("data-bd-share-popover")))
+                .andExpect(content().string(containsString("id=\"bd-share-url\"")))
+                .andExpect(content().string(containsString("data-bd-share-copy")))
+                .andExpect(content().string(containsString("data-bd-reminder-toggle")))
+                .andExpect(content().string(containsString("data-bd-due-input")))
+                .andExpect(content().string(containsString("data-bd-due-value")))
+                .andExpect(content().string(containsString("data-bd-due-clear")))
+                .andExpect(content().string(containsString(
+                        "/app/projects/" + project.getId() + "/share-settings")))
+                .andExpect(content().string(containsString("share-settings")))
+                .andExpect(content().string(containsString("target=\"_blank\"")))
+                .andExpect(content().string(containsString("rel=\"noopener\"")))
+                .andExpect(content().string(containsString("Preview")))
+                .andExpect(content().string(containsString("Share")))
+                .andExpect(content().string(containsString("Download all")))
+                .andExpect(content().string(not(containsString("/app/billing"))))
+                .andReturn().getResponse().getContentAsString();
+
+        assertTrue(html.contains("/p/" + slug), "Preview must use the short portal link");
+
+        // Nothing uploaded yet: the ZIP button is disabled rather than a 404 link.
+        assertTrue(html.contains("cursor-not-allowed"),
+                "Download all must be disabled while the project has no content");
+        assertFalse(html.contains("/app/projects/" + project.getId() + "/download-all\""),
+                "An empty project must not expose the ZIP link");
+    }
+
+    @Test
+    void detailEnablesDownloadAllAndShowsProvidedRowsWhenContentExists() throws Exception {
+        String storageKey = storeFile("logo-content");
+        UploadedFile file = new UploadedFile();
+        file.setProject(project);
+        file.setFormField(fileField);
+        file.setFilePath(storageKey);
+        file.setOriginalFilename("logo.png");
+        file.setFileSize((long) "logo-content".length());
+        file.setAiStatus("APPROVED");
+        uploadedFileRepository.save(file);
+
+        UploadedFile answer = new UploadedFile();
+        answer.setProject(project);
+        answer.setFormField(textField);
+        answer.setTextValue("Our brand is warm and friendly.");
+        answer.setAiStatus("NEEDS_FIX");
+        answer.setAiFeedback("Please add two concrete brand adjectives.");
+        uploadedFileRepository.save(answer);
+
+        String html = mockMvc.perform(get("/app/projects/" + project.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "/app/projects/" + project.getId() + "/download-all")))
+                .andExpect(content().string(containsString("data-bd-download-all")))
+                .andExpect(content().string(containsString("logo.png")))
+                .andExpect(content().string(containsString("Our brand is warm and friendly.")))
+                .andExpect(content().string(containsString("Please add two concrete brand adjectives.")))
+                .andExpect(content().string(containsString("is-warning")))
+                .andExpect(content().string(containsString("border-amber-300")))
+                .andExpect(content().string(containsString("bg-amber-50/40")))
+                .andExpect(content().string(containsString("2/2 items")))
+                .andExpect(content().string(not(containsString("disabled=\"disabled\""))))
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(html.contains("Ã"), "Turkish/UTF-8 text must render cleanly");
+    }
+
+    @Test
     void shortLinkAndLegacyPortalBothRender() throws Exception {
         mockMvc.perform(get("/p/" + slug))
                 .andExpect(status().isOk())
