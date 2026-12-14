@@ -62,7 +62,10 @@ public class R2StorageService implements StorageService {
                 PutObjectRequest.builder()
                     .bucket(bucket)
                     .key(key)
-                    .contentType(file.getContentType())
+                    // Never trust the browser-provided content type: store every
+                    // upload as an opaque attachment so R2 cannot serve scripts.
+                    .contentType("application/octet-stream")
+                    .contentDisposition("attachment")
                     .build(),
                 RequestBody.fromInputStream(in, file.getSize()));
         }
@@ -76,9 +79,16 @@ public class R2StorageService implements StorageService {
 
     @Override
     public byte[] loadBytes(String storageKey) throws IOException {
-        try (InputStream in = s3Client.getObject(
-                GetObjectRequest.builder().bucket(bucket).key(storageKey).build())) {
+        try (InputStream in = openStream(storageKey)) {
             return in.readAllBytes();
+        }
+    }
+
+    @Override
+    public InputStream openStream(String storageKey) throws IOException {
+        try {
+            return s3Client.getObject(
+                GetObjectRequest.builder().bucket(bucket).key(storageKey).build());
         } catch (S3Exception e) {
             throw new IOException("Failed to load object from R2: " + storageKey, e);
         }

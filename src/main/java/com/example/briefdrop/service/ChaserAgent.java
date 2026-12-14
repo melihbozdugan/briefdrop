@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -101,7 +100,6 @@ public class ChaserAgent {
         }
     }
 
-    @Transactional
     public void chase(AgentJob job) {
         if (job == null || job.getProject() == null) {
             return;
@@ -109,9 +107,16 @@ public class ChaserAgent {
         chaseProject(job.getProject(), true, AiLanguage.normalize(job.getLanguage()));
     }
 
-    @Transactional
     public boolean chaseProject(Project project, boolean automatic, String language) {
-        if (project == null || !project.isAiEnabled()) {
+        if (project == null) {
+            return false;
+        }
+        // Fetch-join the template/fields up front; AI generation and SMTP below
+        // run without holding a database transaction or connection.
+        if (project.getId() != null) {
+            project = projectRepository.findByIdWithPackagingContext(project.getId()).orElse(project);
+        }
+        if (!project.isAiEnabled()) {
             return false;
         }
         String lang = AiLanguage.normalize(language);
@@ -152,7 +157,7 @@ public class ChaserAgent {
                 : project.getTemplate().getFields();
         List<UploadedFile> files = project.getId() == null
                 ? List.of()
-                : uploadedFileRepository.findByProjectId(project.getId());
+                : uploadedFileRepository.findByProjectIdWithFormField(project.getId());
 
         Map<Long, List<UploadedFile>> filesByField = groupFilesByField(files);
 

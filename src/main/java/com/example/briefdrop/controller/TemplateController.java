@@ -18,10 +18,19 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Controller
 @RequestMapping("/app/templates")
 public class TemplateController {
+
+    private static final Set<String> VALID_FIELD_TYPES = Set.of(
+        "TEXT", "LONG_TEXT", "FILE", "PASSWORD", "URL", "NUMBER", "EMAIL");
+    private static final int MIN_FILE_SIZE_MB = 1;
+    private static final int MAX_FILE_SIZE_MB = 500;
+    private static final int MIN_MAX_COUNT = 1;
+    private static final int MAX_MAX_COUNT = 100;
 
     private final TemplateRepository templateRepository;
     private final UserRepository userRepository;
@@ -72,13 +81,13 @@ public class TemplateController {
                 FormField field = new FormField();
                 field.setTemplate(template);
                 field.setLabel(fieldLabel[i]);
-                field.setFieldType(fieldType != null && i < fieldType.length ? fieldType[i] : "TEXT");
+                field.setFieldType(normalizeFieldType(fieldType, i));
                 field.setDescription(fieldDesc != null && i < fieldDesc.length ? fieldDesc[i] : "");
                 field.setPlaceholderText(fieldPlaceholder != null && i < fieldPlaceholder.length ? fieldPlaceholder[i] : "");
                 field.setSortOrder(i);
                 if (fieldFileTypes != null && i < fieldFileTypes.length) field.setAllowedFileTypes(fieldFileTypes[i]);
-                if (fieldMaxCount != null && i < fieldMaxCount.length && !fieldMaxCount[i].isBlank()) field.setMaxCount(Integer.parseInt(fieldMaxCount[i]));
-                if (fieldMaxSize != null && i < fieldMaxSize.length && !fieldMaxSize[i].isBlank()) field.setMaxFileSizeMb(Integer.parseInt(fieldMaxSize[i]));
+                field.setMaxCount(parseBoundedInt(fieldMaxCount, i, MIN_MAX_COUNT, MAX_MAX_COUNT, 1));
+                field.setMaxFileSizeMb(parseBoundedInt(fieldMaxSize, i, MIN_FILE_SIZE_MB, MAX_FILE_SIZE_MB, 10));
                 template.getFields().add(field);
             }
         }
@@ -138,13 +147,13 @@ public class TemplateController {
                 FormField field = new FormField();
                 field.setTemplate(template);
                 field.setLabel(fieldLabel[i]);
-                field.setFieldType(fieldType != null && i < fieldType.length ? fieldType[i] : "TEXT");
+                field.setFieldType(normalizeFieldType(fieldType, i));
                 field.setDescription(fieldDesc != null && i < fieldDesc.length ? fieldDesc[i] : "");
                 field.setPlaceholderText(fieldPlaceholder != null && i < fieldPlaceholder.length ? fieldPlaceholder[i] : "");
                 field.setSortOrder(i);
                 if (fieldFileTypes != null && i < fieldFileTypes.length) field.setAllowedFileTypes(fieldFileTypes[i]);
-                if (fieldMaxCount != null && i < fieldMaxCount.length && !fieldMaxCount[i].isBlank()) field.setMaxCount(Integer.parseInt(fieldMaxCount[i]));
-                if (fieldMaxSize != null && i < fieldMaxSize.length && !fieldMaxSize[i].isBlank()) field.setMaxFileSizeMb(Integer.parseInt(fieldMaxSize[i]));
+                field.setMaxCount(parseBoundedInt(fieldMaxCount, i, MIN_MAX_COUNT, MAX_MAX_COUNT, 1));
+                field.setMaxFileSizeMb(parseBoundedInt(fieldMaxSize, i, MIN_FILE_SIZE_MB, MAX_FILE_SIZE_MB, 10));
                 template.getFields().add(field);
             }
         }
@@ -153,5 +162,26 @@ public class TemplateController {
         redirect.addFlashAttribute("success",
                 messageSource.getMessage("tpl.updated", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/templates/" + id;
+    }
+
+    private String normalizeFieldType(String[] fieldTypes, int index) {
+        String candidate = fieldTypes != null && index < fieldTypes.length ? fieldTypes[index] : null;
+        if (candidate == null) {
+            return "TEXT";
+        }
+        String normalized = candidate.trim().toUpperCase(Locale.ROOT);
+        return VALID_FIELD_TYPES.contains(normalized) ? normalized : "TEXT";
+    }
+
+    private int parseBoundedInt(String[] values, int index, int min, int max, int fallback) {
+        if (values == null || index >= values.length || values[index] == null || values[index].isBlank()) {
+            return fallback;
+        }
+        try {
+            int parsed = Integer.parseInt(values[index].trim());
+            return Math.max(min, Math.min(max, parsed));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 }

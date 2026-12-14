@@ -3,7 +3,11 @@ package com.example.briefdrop.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.slf4j.Logger;
@@ -43,6 +47,10 @@ public class OcrService {
 
     /** Keeps OCR text in line with the existing PDF text limit used in verification prompts. */
     public static final int MAX_OCR_CHARS = 8000;
+
+    /** Guard rails against enormous PDF pages exhausting heap during rasterisation. */
+    static final long MAX_PAGE_PIXELS = 40_000_000L;
+    static final long MAX_PAGE_DIMENSION = 12_000L;
 
     private static final String OCR_PROMPT =
             "Extract all text and tables from this document image exactly as they appear. "
@@ -130,12 +138,16 @@ public class OcrService {
         }
 
         StringBuilder combined = new StringBuilder();
-        try (PDDocument document = Loader.loadPDF(pdfBytes)) {
+        // PDFBox 3 uses a pluggable stream cache; temp-file only keeps large
+        // documents off the heap instead of buffering the whole PDF in memory.
+        try (PDDocument document = Loader.loadPDF(
+                new RandomAccessReadBuffer(pdfBytes),
+                MemoryUsageSetting.setupTempFileOnly().streamCache)) {
             PDFRenderer renderer = new PDFRenderer(document);
             int pageCount = Math.min(document.getNumberOfPages(), maxPdfPages);
 
             for (int page = 0; page < pageCount; page++) {
-                byte[] png = renderPage(renderer, page);
+                byte[] png = renderPage(document, renderer, page);
                 if (png == null) {
                     continue;
                 }
@@ -162,9 +174,21 @@ public class OcrService {
         return truncate(combined.toString());
     }
 
-    private byte[] renderPage(PDFRenderer renderer, int pageIndex) {
+    private byte[] renderPage(PDDocument document, PDFRenderer renderer, int pageIndex) {
         BufferedImage image = null;
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = document.getPage(pageIndex);
+            PDRectangle box = page.getCropBox();
+            double scale = pdfDpi / 72.0;
+            long width = Math.round(box.getWidth() * scale);
+            long height = Math.round(box.getHeight() * scale);
+            if (width <= 0 || height <= 0
+                    || width > MAX_PAGE_DIMENSION || height > MAX_PAGE_DIMENSION
+                    || width * height > MAX_PAGE_PIXELS) {
+                log.warn("Skipping PDF page {} for OCR: rendered size {}x{} exceeds the safety limit",
+                    pageIndex + 1, width, height);
+                return null;
+            }
             image = renderer.renderImageWithDPI(pageIndex, pdfDpi, ImageType.RGB);
             ImageIO.write(image, "png", out);
             return out.toByteArray();

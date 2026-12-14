@@ -23,6 +23,19 @@ public class LogEmailService implements EmailService {
             Subject : {}
             Body    :
             {}
-            ---------------------------------""", to, subject, htmlBody);
+            ---------------------------------""", to, subject, maskSensitiveLinks(htmlBody));
+    }
+
+    /**
+     * Portal links carry magic tokens / slugs that grant access to a client's
+     * brief. Never write them to the application log in full.
+     */
+    static String maskSensitiveLinks(String body) {
+        if (body == null || body.isBlank()) {
+            return body;
+        }
+        return body
+            .replaceAll("(/portal/)[A-Za-z0-9_-]+", "$1***")
+            .replaceAll("(/p/)[A-Za-z0-9_-]+", "$1***");
     }
 }

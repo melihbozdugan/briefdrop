@@ -6,13 +6,20 @@ import com.example.briefdrop.repository.UploadedFileRepository;
 import com.example.briefdrop.service.AgentQueueService;
 import com.example.briefdrop.service.AiLanguage;
 import com.example.briefdrop.service.NotificationService;
+import com.example.briefdrop.service.PortalRateLimiter;
 import com.example.briefdrop.service.StorageService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
@@ -33,15 +40,36 @@ public class PortalController {
     private final StorageService storageService;
     private final AgentQueueService agentQueueService;
     private final NotificationService notificationService;
+    private final PortalRateLimiter portalRateLimiter;
+
+    private static final Set<String> DANGEROUS_EXTENSIONS = Set.of(
+        ".html", ".htm", ".svg", ".xhtml", ".js", ".mjs", ".exe", ".msi",
+        ".bat", ".cmd", ".sh", ".ps1", ".php", ".jsp", ".jar", ".dll");
+
+    private static final Set<String> DANGEROUS_MIME_TYPES = Set.of(
+        "text/html", "application/xhtml+xml", "image/svg+xml", "application/javascript",
+        "text/javascript", "application/ecmascript", "text/ecmascript",
+        "application/x-msdownload", "application/x-msdos-program", "application/x-sh",
+        "application/x-bat", "application/x-php", "application/java-archive",
+        "application/x-java-archive");
 
     public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
                             StorageService storageService, AgentQueueService agentQueueService,
                             NotificationService notificationService) {
+        this(projectRepository, uploadedFileRepository, storageService, agentQueueService,
+            notificationService, new PortalRateLimiter());
+    }
+
+    @Autowired
+    public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
+                            StorageService storageService, AgentQueueService agentQueueService,
+                            NotificationService notificationService, PortalRateLimiter portalRateLimiter) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
         this.agentQueueService = agentQueueService;
         this.notificationService = notificationService;
+        this.portalRateLimiter = portalRateLimiter;
     }
 
     @GetMapping("/portal/{token}")
@@ -102,7 +130,11 @@ public class PortalController {
 
         int totalFields = fields.size();
         long completedFields = fields.stream()
-            .filter(f -> existingMap.containsKey(f.getId())).count();
+            .filter(f -> {
+                String state = fieldState(project, existingMap.get(f.getId()));
+                return !"AWAITING".equals(state) && !"NEEDS_FIX".equals(state) && !"ERROR".equals(state);
+            })
+            .count();
         int completionPct = totalFields == 0 ? 0 : (int) Math.round((completedFields * 100.0) / totalFields);
         model.addAttribute("totalFields", totalFields);
         model.addAttribute("completedFields", completedFields);
@@ -165,7 +197,7 @@ public class PortalController {
             UploadedFile uf = byField.get(field.getId());
             String state = fieldState(project, uf);
             boolean content = hasContent(uf);
-            if (content) {
+            if (content && !"NEEDS_FIX".equals(state) && !"ERROR".equals(state)) {
                 completed++;
             }
             Map<String, Object> item = new LinkedHashMap<>();
@@ -189,21 +221,48 @@ public class PortalController {
     }
 
     @PostMapping("/portal/{token}")
+    @Transactional
     public String upload(@PathVariable String token,
                          MultipartHttpServletRequest request,
-                         RedirectAttributes redirect) throws IOException {
-        Project project = projectRepository.findByMagicToken(token)
-            .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
+                         RedirectAttributes redirect,
+                         HttpServletResponse response) throws IOException {
+        Project project = projectRepository.findByMagicToken(token).orElse(null);
+        if (project == null) {
+            response.setStatus(HttpStatus.NOT_FOUND.value());
+            return "portal-invalid";
+        }
+        enforceRateLimit(request, "portal:" + token);
         return handleUpload(project, "/portal/" + token, request, redirect);
     }
 
     @PostMapping("/p/{slug}")
+    @Transactional
     public String shortUpload(@PathVariable String slug,
                               MultipartHttpServletRequest request,
-                              RedirectAttributes redirect) throws IOException {
-        Project project = projectRepository.findBySlug(slug)
-            .orElseThrow(() -> new IllegalArgumentException("Invalid link."));
+                              RedirectAttributes redirect,
+                              HttpServletResponse response) throws IOException {
+        Project project = projectRepository.findBySlug(slug).orElse(null);
+        if (project == null) {
+            response.setStatus(HttpStatus.NOT_FOUND.value());
+            return "portal-invalid";
+        }
+        enforceRateLimit(request, "p:" + slug);
         return handleUpload(project, "/p/" + slug, request, redirect);
+    }
+
+    private void enforceRateLimit(HttpServletRequest request, String portalKey) {
+        if (!portalRateLimiter.tryAcquire(clientIp(request), portalKey)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "Too many uploads from this address. Please wait a minute and try again.");
+        }
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     private String handleUpload(Project project, String portalPath,
@@ -229,6 +288,12 @@ public class PortalController {
                                 + field.getMaxFileSizeMb() + " MB.");
                         return "redirect:" + portalPath;
                     }
+                }
+
+                if (isDangerousUpload(uploaded)) {
+                    redirect.addFlashAttribute("error",
+                        "\"" + field.getLabel() + "\" has a file type that is not allowed for security reasons.");
+                    return "redirect:" + portalPath;
                 }
 
                 if (field.getAllowedFileTypes() != null && !field.getAllowedFileTypes().isBlank()) {
@@ -260,9 +325,11 @@ public class PortalController {
                 }
                 submitted = true;
             } else if ("TEXT".equals(field.getFieldType())
+                    || "LONG_TEXT".equals(field.getFieldType())
                     || "PASSWORD".equals(field.getFieldType())
                     || "URL".equals(field.getFieldType())
-                    || "NUMBER".equals(field.getFieldType())) {
+                    || "NUMBER".equals(field.getFieldType())
+                    || "EMAIL".equals(field.getFieldType())) {
                 String text = request.getParameter("text_" + field.getId());
                 if (text != null && !text.isBlank()) {
                     UploadedFile uf = uploadedFileRepository
@@ -336,14 +403,32 @@ public class PortalController {
             .filter(FormField::isRequired)
             .allMatch(f -> providedFieldIds.contains(f.getId()));
 
-        if (allRequiredProvided) {
-            project.setStatus("COMPLETED");
-        } else if (!providedFieldIds.isEmpty()) {
+        // Supplying content only moves the project to the active intermediate
+        // state. COMPLETED is reserved for the AI/agency approval flow
+        // (BriefPackagerAgent) so the plan quota is not consumed early and
+        // NEEDS_FIX projects keep receiving reminders.
+        if (allRequiredProvided || !providedFieldIds.isEmpty()) {
             project.setStatus("IN_PROGRESS");
         } else {
             project.setStatus("PENDING");
         }
         projectRepository.save(project);
+    }
+
+    private boolean isDangerousUpload(MultipartFile uploaded) {
+        String extension = extensionOf(uploaded.getOriginalFilename());
+        if (DANGEROUS_EXTENSIONS.contains(extension)) {
+            return true;
+        }
+        String contentType = uploaded.getContentType();
+        if (contentType == null || contentType.isBlank()) {
+            return false;
+        }
+        String mime = contentType.toLowerCase(Locale.ROOT).split(";")[0].trim();
+        if (DANGEROUS_MIME_TYPES.contains(mime)) {
+            return true;
+        }
+        return mime.contains("html") || mime.contains("javascript") || mime.contains("svg");
     }
 
     private String extensionOf(String originalFilename) {

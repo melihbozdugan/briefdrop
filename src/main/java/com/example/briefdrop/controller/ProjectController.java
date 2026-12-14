@@ -15,11 +15,11 @@ import com.example.briefdrop.service.LimitService;
 import com.example.briefdrop.service.ProjectDeletionService;
 import com.example.briefdrop.service.ProjectSlugService;
 import com.example.briefdrop.service.ProjectOverviewService;
-import com.example.briefdrop.service.ReminderService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -30,11 +30,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -53,11 +56,12 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/app/projects")
 public class ProjectController {
 
+    private static final long MAX_ZIP_BYTES = 250L * 1024L * 1024L;
+
     private final ProjectRepository projectRepository;
     private final TemplateRepository templateRepository;
     private final UserRepository userRepository;
     private final LimitService limitService;
-    private final ReminderService reminderService;
     private final UploadedFileRepository uploadedFileRepository;
     private final StorageService storageService;
     private final AgentLogRepository agentLogRepository;
@@ -71,7 +75,7 @@ public class ProjectController {
     private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
-                             UserRepository userRepository, LimitService limitService, ReminderService reminderService,
+                             UserRepository userRepository, LimitService limitService,
                              UploadedFileRepository uploadedFileRepository, StorageService storageService,
                              AgentLogRepository agentLogRepository, VerifierAgent verifierAgent,
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
@@ -82,7 +86,6 @@ public class ProjectController {
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
         this.limitService = limitService;
-        this.reminderService = reminderService;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
         this.agentLogRepository = agentLogRepository;
@@ -172,6 +175,7 @@ public class ProjectController {
     }
 
     @PostMapping("/create")
+    @Transactional
     public String create(@AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
                          @RequestParam(required = false) String templateId,
@@ -193,6 +197,15 @@ public class ProjectController {
                          Model model,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        // Lock the owner row so two concurrent create requests cannot both pass
+        // the plan-limit check and over-book the quota.
+        user = userRepository.findByIdForUpdate(user.getId()).orElseThrow();
+
+        String validationError = validateProjectInput(name, clientName, clientEmail, customTemplateName);
+        if (validationError != null) {
+            redirect.addFlashAttribute("error", validationError);
+            return "redirect:/app/projects";
+        }
 
         if (!limitService.canCreateProject(user)) {
             redirect.addFlashAttribute("error",
@@ -272,11 +285,8 @@ public class ProjectController {
         projectSlugService.assignSlugIfMissing(project);
         projectRepository.save(project);
 
-        Plan plan = limitService.getUserPlan(user);
-        if (plan.isHasReminders()) {
-            reminderService.createReminder(project, 48);
-        }
-
+        // Automatic reminders are driven by AutoReminderScheduler now; creating
+        // legacy reminder rows here only produced dead queue entries.
         redirect.addFlashAttribute("success",
                 messageSource.getMessage("proj.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + project.getId() + "/link";
@@ -347,6 +357,32 @@ public class ProjectController {
             fields.add(field);
         }
         return fields;
+    }
+
+    private String validateProjectInput(String name, String clientName, String clientEmail,
+                                        String customTemplateName) {
+        if (name == null || name.isBlank()) {
+            return "Project name is required.";
+        }
+        if (name.trim().length() > 300) {
+            return "Project name must be at most 300 characters.";
+        }
+        if (clientName != null && clientName.trim().length() > 150) {
+            return "Client name must be at most 150 characters.";
+        }
+        if (clientEmail != null && !clientEmail.isBlank()) {
+            String email = clientEmail.trim();
+            if (email.length() > 255) {
+                return "Client email must be at most 255 characters.";
+            }
+            if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                return "Please enter a valid client email address.";
+            }
+        }
+        if (customTemplateName != null && customTemplateName.trim().length() > 200) {
+            return "Template name must be at most 200 characters.";
+        }
+        return null;
     }
 
     private FormField newFormField(String label, String type, String description, String placeholder,
@@ -515,6 +551,7 @@ public class ProjectController {
     }
 
     @PostMapping("/{id}/edit")
+    @Transactional
     public String update(@PathVariable Long id, @AuthenticationPrincipal UserDetails principal,
                          @RequestParam String name,
                          @RequestParam(required = false) String clientName,
@@ -526,6 +563,13 @@ public class ProjectController {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        String validationError = validateProjectInput(name, clientName, clientEmail, null);
+        if (validationError != null) {
+            redirect.addFlashAttribute("error", validationError);
+            return "redirect:/app/projects/" + id + "/edit";
+        }
+
         project.setName(name);
         project.setClientName((clientName != null && !clientName.isBlank()) ? clientName.trim() : null);
         project.setClientEmail((clientEmail != null && !clientEmail.isBlank()) ? clientEmail.trim() : null);
@@ -719,9 +763,9 @@ public class ProjectController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
 
-        Resource resource;
+        InputStream stream;
         try {
-            resource = storageService.loadAsResource(file.getFilePath());
+            stream = storageService.openStream(file.getFilePath());
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -733,10 +777,14 @@ public class ProjectController {
             ? "download"
             : filename.replace("\"", "").replace("\r", "").replace("\n", "");
 
-        return ResponseEntity.ok()
+        Resource resource = new InputStreamResource(stream);
+        ResponseEntity.BodyBuilder response = ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFilename + "\"")
-            .contentType(MediaType.APPLICATION_OCTET_STREAM)
-            .body(resource);
+            .contentType(MediaType.APPLICATION_OCTET_STREAM);
+        if (file.getFileSize() != null && file.getFileSize() > 0) {
+            response.contentLength(file.getFileSize());
+        }
+        return response.body(resource);
     }
 
     /**
@@ -746,9 +794,8 @@ public class ProjectController {
      * download it; anybody else gets a 404 that does not reveal the project.
      */
     @GetMapping("/{id}/download-all")
-    public void downloadAll(@PathVariable Long id,
-                            @AuthenticationPrincipal UserDetails principal,
-                            HttpServletResponse response) throws IOException {
+    public ResponseEntity<StreamingResponseBody> downloadAll(@PathVariable Long id,
+                                                             @AuthenticationPrincipal UserDetails principal) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -767,39 +814,65 @@ public class ProjectController {
                 "This project has no files or text answers to download yet.");
         }
 
+        long totalBytes = fileEntries.stream()
+            .mapToLong(f -> f.getFileSize() == null ? 0L : Math.max(0L, f.getFileSize()))
+            .sum();
+        if (totalBytes > MAX_ZIP_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                "This project is too large to download as a single ZIP archive.");
+        }
+
         String slug = (project.getSlug() != null && !project.getSlug().isBlank())
             ? project.getSlug()
             : "project-" + project.getId();
+        String responsesText = textEntries.isEmpty() ? null : buildResponsesText(project, textEntries);
 
-        response.setContentType("application/zip");
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"" + slug + "-files.zip\"");
-
-        Set<String> usedNames = new HashSet<>();
-        try (ZipOutputStream zip = new ZipOutputStream(response.getOutputStream())) {
-            for (UploadedFile file : fileEntries) {
-                byte[] bytes;
-                try {
-                    bytes = storageService.loadBytes(file.getFilePath());
-                } catch (IOException e) {
-                    // A missing blob should not abort the whole archive.
-                    continue;
+        StreamingResponseBody body = outputStream -> {
+            Set<String> usedNames = new HashSet<>();
+            long written = 0L;
+            try (ZipOutputStream zip = new ZipOutputStream(outputStream)) {
+                for (UploadedFile file : fileEntries) {
+                    String rawName = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
+                        ? file.getOriginalFilename()
+                        : "file-" + file.getId();
+                    String entryName = uniqueZipEntryName(sanitizeZipEntryName(rawName), usedNames);
+                    try (InputStream in = storageService.openStream(file.getFilePath())) {
+                        zip.putNextEntry(new ZipEntry(entryName));
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = in.read(buffer)) != -1) {
+                            written += read;
+                            if (written > MAX_ZIP_BYTES) {
+                                throw new IOException("ZIP archive exceeds the 250 MB limit.");
+                            }
+                            zip.write(buffer, 0, read);
+                        }
+                        zip.closeEntry();
+                    } catch (IOException e) {
+                        // A missing blob should not abort the whole archive.
+                        if (written > MAX_ZIP_BYTES) {
+                            throw e;
+                        }
+                    }
                 }
-                String rawName = (file.getOriginalFilename() != null && !file.getOriginalFilename().isBlank())
-                    ? file.getOriginalFilename()
-                    : "file-" + file.getId();
-                String entryName = uniqueZipEntryName(sanitizeZipEntryName(rawName), usedNames);
-                zip.putNextEntry(new ZipEntry(entryName));
-                zip.write(bytes);
-                zip.closeEntry();
-            }
 
-            if (!textEntries.isEmpty()) {
-                zip.putNextEntry(new ZipEntry(uniqueZipEntryName("responses.txt", usedNames)));
-                zip.write(buildResponsesText(project, textEntries).getBytes(StandardCharsets.UTF_8));
-                zip.closeEntry();
+                if (responsesText != null) {
+                    byte[] textBytes = responsesText.getBytes(StandardCharsets.UTF_8);
+                    written += textBytes.length;
+                    if (written > MAX_ZIP_BYTES) {
+                        throw new IOException("ZIP archive exceeds the 250 MB limit.");
+                    }
+                    zip.putNextEntry(new ZipEntry(uniqueZipEntryName("responses.txt", usedNames)));
+                    zip.write(textBytes);
+                    zip.closeEntry();
+                }
             }
-        }
+        };
+
+        return ResponseEntity.ok()
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + slug + "-files.zip\"")
+            .contentType(MediaType.parseMediaType("application/zip"))
+            .body(body);
     }
 
     /**

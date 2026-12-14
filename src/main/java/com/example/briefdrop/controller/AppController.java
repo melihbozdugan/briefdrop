@@ -42,9 +42,10 @@ public class AppController {
         List<Project> projects = projectRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
         Plan plan = limitService.getUserPlan(user);
 
-        long totalFiles = projects.stream()
-            .mapToLong(p -> uploadedFileRepository.countByProjectId(p.getId()))
-            .sum();
+        long totalFiles = projects.isEmpty()
+            ? 0L
+            : uploadedFileRepository.countByProjectIds(
+                projects.stream().map(Project::getId).toList());
 
         long activeProjectCount = limitService.countActiveProjects(user);
 
@@ -57,7 +58,6 @@ public class AppController {
         model.addAttribute("pendingCount", projects.stream().filter(p -> "PENDING".equals(p.getStatus())).count());
         model.addAttribute("totalFiles", totalFiles);
         model.addAttribute("canCreate", limitService.canCreateProject(user));
-        model.addAttribute("uploadedFileRepository", uploadedFileRepository);
         return "dashboard";
     }
 

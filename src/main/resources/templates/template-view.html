@@ -31,7 +31,7 @@
                 <div class="flex items-center gap-3 mb-2">
                     <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                          th:classappend="${field.fieldType == 'FILE' ? 'bg-green-50' : (field.fieldType == 'PASSWORD' ? 'bg-amber-50' : (field.fieldType == 'URL' ? 'bg-teal-50' : (field.fieldType == 'NUMBER' ? 'bg-cyan-50' : 'bg-blue-50')))}">
-                        <span th:text="${#strings.substring(field.fieldType, 0, 1)}" class="text-xs font-bold"
+                        <span th:text="${field.fieldType != null and !#strings.isEmpty(field.fieldType) ? #strings.substring(field.fieldType, 0, 1) : 'T'}" class="text-xs font-bold"
                               th:classappend="${field.fieldType == 'FILE' ? 'text-green-700' : (field.fieldType == 'PASSWORD' ? 'text-amber-700' : (field.fieldType == 'URL' ? 'text-teal-700' : (field.fieldType == 'NUMBER' ? 'text-cyan-700' : 'text-blue-700')))}">T</span>
                     </div>
                     <div class="flex-1 min-w-0">

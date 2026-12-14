@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +28,8 @@ import java.util.Map;
 @Service
 @ConditionalOnProperty(name = "briefdrop.ai.provider", havingValue = "openai")
 public class OpenAiCompatibleAiClient implements AiClient {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenAiCompatibleAiClient.class);
 
     private static final String APPROVED = "APPROVED";
     private static final String NEEDS_FIX = "NEEDS_FIX";
@@ -199,11 +203,14 @@ public class OpenAiCompatibleAiClient implements AiClient {
                     feedback,
                     suggestedEmailMessage.isBlank() ? null : suggestedEmailMessage);
         } catch (IOException e) {
+            // Log the raw provider response for operators, but never expose it
+            // to the client: it can contain prompt fragments or internal data.
+            log.warn("AI verification response could not be parsed: {}", raw, e);
             return new AiVerificationResult(
                     NEEDS_FIX,
                     AiLanguage.pick(language,
-                            "AI yanıtı çözümlenemedi. Ham yanıt: " + raw,
-                            "The AI response could not be parsed. Raw response: " + raw),
+                            "AI yanıtı işlenemedi. Lütfen tekrar deneyin.",
+                            "The AI response could not be processed. Please try again."),
                     null);
         }
     }

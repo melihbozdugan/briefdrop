@@ -78,6 +78,15 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public InputStream openStream(String storageKey) throws IOException {
+        Path path = resolve(storageKey);
+        if (!Files.exists(path) || !Files.isReadable(path)) {
+            throw new NoSuchFileException(storageKey);
+        }
+        return Files.newInputStream(path);
+    }
+
+    @Override
     public boolean exists(String storageKey) {
         if (storageKey == null || storageKey.isBlank()) {
             return false;
@@ -98,10 +107,11 @@ public class LocalStorageService implements StorageService {
             Path stored = Paths.get(storageKey);
             // Legacy records may hold an absolute path; new ones are relative keys.
             Path target = stored.isAbsolute()
-                ? stored.normalize()
+                ? stored.toAbsolutePath().normalize()
                 : uploadRoot.resolve(storageKey).normalize();
 
-            // Path traversal guard: never touch anything outside the upload root.
+            // Path traversal guard: never touch anything outside the upload root,
+            // even when a legacy key is itself an absolute path.
             if (!target.startsWith(uploadRoot)) {
                 log.warn("Refusing to delete file outside upload root: {}", storageKey);
                 return;
@@ -127,8 +137,13 @@ public class LocalStorageService implements StorageService {
         Path stored = Paths.get(storageKey);
 
         // Legacy records stored an absolute path (typically inside the upload dir).
+        // Absolute paths must still resolve inside the upload root.
         if (stored.isAbsolute()) {
-            return stored.normalize();
+            Path absolute = stored.toAbsolutePath().normalize();
+            if (!absolute.startsWith(uploadRoot)) {
+                throw new IOException("Invalid storage key: " + storageKey);
+            }
+            return absolute;
         }
 
         // New records store a file name relative to the upload root.

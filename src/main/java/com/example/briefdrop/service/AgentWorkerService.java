@@ -9,8 +9,11 @@ import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.time.LocalDateTime;
@@ -63,13 +66,41 @@ public class AgentWorkerService {
                 .findTop10ByStatusAndNextRunAtLessThanEqualOrderByNextRunAtAsc("PENDING", LocalDateTime.now());
 
         for (AgentJob job : jobs) {
-            // Claim the job on the scheduler thread so the next poll does not pick it up again.
-            job.setStatus("RUNNING");
-            job.setAttempts(job.getAttempts() + 1);
-            agentJobRepository.save(job);
+            // Atomic conditional update: only the winner of the race owns the job.
+            int claimed = agentJobRepository.claimPendingJob(job.getId(), LocalDateTime.now());
+            if (claimed == 1) {
+                Long jobId = job.getId();
+                executor.submit(() -> executeJob(jobId));
+            }
+        }
+    }
 
-            Long jobId = job.getId();
-            executor.submit(() -> executeJob(jobId));
+    /**
+     * A crash or redeploy can leave jobs stuck in RUNNING. On startup put them
+     * back into PENDING while retries remain; exhausted jobs are failed so they
+     * no longer block the queue.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void recoverInterruptedJobs() {
+        List<AgentJob> running = agentJobRepository.findByStatus("RUNNING");
+        LocalDateTime now = LocalDateTime.now();
+        for (AgentJob job : running) {
+            if (job.getAttempts() < job.getMaxAttempts()) {
+                job.setStatus("PENDING");
+                job.setNextRunAt(now);
+            } else {
+                job.setStatus("FAILED");
+                if (job.getLastError() == null || job.getLastError().isBlank()) {
+                    job.setLastError(AiLanguage.pick(AiLanguage.normalize(job.getLanguage()),
+                        "Uygulama yeniden başlarken iş yarıda kaldı.",
+                        "The job was interrupted while the application restarted."));
+                }
+            }
+            agentJobRepository.save(job);
+        }
+        if (!running.isEmpty()) {
+            log.info("Recovered {} interrupted agent job(s) after startup", running.size());
         }
     }
 

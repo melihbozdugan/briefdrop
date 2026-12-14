@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.Locale;
+
 @Controller
 public class AuthController {
 
@@ -54,6 +56,10 @@ public class AuthController {
     public String register(@Valid @ModelAttribute("form") RegisterForm form,
                            BindingResult result,
                            RedirectAttributes redirect) {
+        if (form.email != null) {
+            // E-mail addresses are case-insensitive: normalise before lookup and save.
+            form.email = form.email.trim().toLowerCase(Locale.ROOT);
+        }
         if (userRepository.existsByEmail(form.email)) {
             result.rejectValue("email", "duplicate",
                     messageSource.getMessage("auth.emailTaken", null, LocaleContextHolder.getLocale()));
@@ -87,14 +93,16 @@ public class AuthController {
     public static class RegisterForm {
         @NotBlank private String fullName;
         @NotBlank @Email private String email;
-        @NotBlank @Size(min = 6, message = "Password must be at least 6 characters") private String password;
+        @NotBlank @Size(min = 8, message = "Password must be at least 8 characters") private String password;
         private String phone;
         private String company;
 
         public String getFullName() { return fullName; }
         public void setFullName(String fullName) { this.fullName = fullName; }
         public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
+        public void setEmail(String email) {
+            this.email = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+        }
         public String getPassword() { return password; }
         public void setPassword(String password) { this.password = password; }
         public String getPhone() { return phone; }

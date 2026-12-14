@@ -7,7 +7,6 @@ import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.repository.UploadedFileRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -46,14 +45,15 @@ public class VerifierAgent {
         this.baseUrl = baseUrl;
     }
 
-    @Transactional
     public void verify(AgentJob job) {
         Long uploadedFileId = job.getUploadedFile() == null ? null : job.getUploadedFile().getId();
         if (uploadedFileId == null) {
             return;
         }
 
-        UploadedFile file = uploadedFileRepository.findById(uploadedFileId).orElse(null);
+        // Fetch-join the whole context up front. The AI/OCR call below then runs
+        // without holding a database transaction or connection.
+        UploadedFile file = uploadedFileRepository.findByIdWithVerificationContext(uploadedFileId).orElse(null);
         if (file == null) {
             return;
         }
@@ -126,7 +126,7 @@ public class VerifierAgent {
             return false;
         }
 
-        List<UploadedFile> files = uploadedFileRepository.findByProjectId(project.getId());
+        List<UploadedFile> files = uploadedFileRepository.findByProjectIdWithFormField(project.getId());
         for (FormField field : project.getTemplate().getFields()) {
             if (!field.isRequired()) {
                 continue;

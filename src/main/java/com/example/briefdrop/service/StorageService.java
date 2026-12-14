@@ -4,6 +4,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Abstraction over the underlying blob/file storage backend.
@@ -29,6 +30,12 @@ public interface StorageService {
      * Read the raw bytes for the given storage key.
      */
     byte[] loadBytes(String storageKey) throws IOException;
+
+    /**
+     * Open a streaming input for the given storage key. Callers are responsible
+     * for closing the returned stream.
+     */
+    InputStream openStream(String storageKey) throws IOException;
 
     /**
      * Whether an object/file exists for the given storage key.

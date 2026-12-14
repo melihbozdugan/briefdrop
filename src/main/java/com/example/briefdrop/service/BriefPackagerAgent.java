@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,7 +61,6 @@ public class BriefPackagerAgent {
         this.baseUrl = baseUrl;
     }
 
-    @Transactional
     public void packageBrief(AgentJob job) {
         if (job == null || job.getProject() == null) {
             return;
@@ -70,19 +68,24 @@ public class BriefPackagerAgent {
         packageProject(job.getProject(), AiLanguage.normalize(job.getLanguage()));
     }
 
-    @Transactional
     public String packageProject(Project project, String language) {
         if (project == null) {
             return "";
         }
         String lang = AiLanguage.normalize(language);
 
+        // Re-load the full context in one query; the AI call below runs outside
+        // a database transaction so a slow provider cannot exhaust the pool.
+        if (project.getId() != null) {
+            project = projectRepository.findByIdWithPackagingContext(project.getId()).orElse(project);
+        }
+
         List<FormField> fields = project.getTemplate() == null
                 ? List.of()
                 : project.getTemplate().getFields();
         List<UploadedFile> files = project.getId() == null
                 ? List.of()
-                : uploadedFileRepository.findByProjectId(project.getId());
+                : uploadedFileRepository.findByProjectIdWithFormField(project.getId());
 
         Map<Long, List<UploadedFile>> filesByField = groupFilesByField(files);
         String briefData = compileBriefData(project, fields, filesByField);
