@@ -17,12 +17,15 @@ import com.example.briefdrop.repository.UserRepository;
 import com.example.briefdrop.service.AgentWorkerService;
 import com.example.briefdrop.service.PortalRateLimiter;
 import com.example.briefdrop.service.ProjectOverviewService;
+import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -30,14 +33,19 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -215,7 +223,34 @@ class SecurityHardeningTest {
         mockMvc.perform(multipart("/p/does-not-exist")
                 .param("text_1", "hello")
                 .with(csrf()))
+            .andExpect(status().isNotFound())
+            .andExpect(content().string(containsString("Link Expired or Invalid")));
+    }
+
+    @Test
+    @WithMockUser(username = OWNER_EMAIL)
+    void unknownAppRouteRendersBrandedErrorPage() throws Exception {
+        // The dispatcher returns 404 for an unmapped /app route...
+        mockMvc.perform(get("/app/this-route-does-not-exist"))
             .andExpect(status().isNotFound());
+
+        // ...and the servlet container then dispatches to /error. MockMvc does not
+        // perform that second dispatch automatically, so trigger it explicitly.
+        mockMvc.perform(get("/error")
+                .accept(MediaType.TEXT_HTML)
+                .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 404)
+                .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/app/this-route-does-not-exist"))
+            .andExpect(status().isNotFound())
+            .andExpect(content().string(containsString("Page not found")))
+            .andExpect(content().string(not(containsString("Whitelabel Error Page"))))
+            .andExpect(content().string(not(containsString("There was an unexpected error"))));
+    }
+
+    @Test
+    void referrerPolicyHeaderIsSet() throws Exception {
+        mockMvc.perform(get("/"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"));
     }
 
     @Test

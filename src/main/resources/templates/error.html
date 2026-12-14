@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.language}" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${#messages.msg('error.title')}, '', '', false)}"></head>
+<body class="min-h-screen bg-[#FAFAF9] text-gray-900 antialiased flex flex-col">
+
+    <header class="bg-white border-b border-gray-200">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6">
+            <div class="h-14 flex items-center">
+                <a th:href="@{/}" class="inline-flex items-center gap-2 select-none">
+                    <img src="/favicon.svg" alt="BriefDrop" width="28" height="28" class="w-7 h-7 rounded-[7px]" />
+                    <span class="text-[15px] font-semibold tracking-tight text-gray-900">BriefDrop</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex items-center justify-center px-4 py-12">
+        <div class="w-full max-w-md" th:with="errStatus=${status != null ? status : 500}">
+            <div class="bd-card p-8 text-center">
+                <p class="text-sm font-semibold uppercase tracking-wide text-teal-700" th:text="${errStatus}">404</p>
+
+                <h1 class="text-xl font-semibold tracking-tight text-gray-900 mt-2"
+                    th:text="${#messages.msgOrNull('error.heading.' + errStatus) != null
+                        ? #messages.msg('error.heading.' + errStatus)
+                        : #messages.msg('error.heading.default')}">Page not found</h1>
+
+                <p class="text-sm text-gray-500 mt-2"
+                   th:text="${#messages.msgOrNull('error.body.' + errStatus) != null
+                        ? #messages.msg('error.body.' + errStatus)
+                        : #messages.msg('error.body.default')}">The page you are looking for does not exist or has moved.</p>
+
+                <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <a th:href="@{/}" class="bd-btn-secondary w-full sm:w-auto" th:text="#{error.home}">Back to home</a>
+                    <a th:href="@{/app/dashboard}" class="bd-btn-primary w-full sm:w-auto" th:text="#{error.dashboard}">Go to dashboard</a>
+                </div>
+            </div>
+
+            <p class="text-center text-gray-400 text-xs mt-6">Powered by <span class="text-teal-700 font-medium">BriefDrop</span></p>
+        </div>
+    </main>
+
+</body>
+</html>

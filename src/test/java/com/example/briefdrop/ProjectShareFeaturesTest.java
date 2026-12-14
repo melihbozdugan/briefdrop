@@ -264,7 +264,8 @@ class ProjectShareFeaturesTest {
     @Test
     void unknownShortLinkShowsInvalidPage() throws Exception {
         mockMvc.perform(get("/p/does-not-exist"))
-                .andExpect(status().isOk());
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Link Expired or Invalid")));
     }
 
     @Test

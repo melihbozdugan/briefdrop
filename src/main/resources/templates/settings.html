@@ -20,11 +20,11 @@
 
                 <dl class="mt-5 space-y-4">
                     <div>
-                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-400" th:text="#{settings.email}">Email address</dt>
+                        <dt class="text-xs font-medium uppercase tracking-wide bd-dt" th:text="#{settings.email}">Email address</dt>
                         <dd class="mt-1 text-sm font-medium text-gray-900 break-all" th:text="${user.email}">you@example.com</dd>
                     </div>
                     <div th:if="${user.fullName != null and !user.fullName.isBlank()}">
-                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-400" th:text="#{settings.name}">Name</dt>
+                        <dt class="text-xs font-medium uppercase tracking-wide bd-dt" th:text="#{settings.name}">Name</dt>
                         <dd class="mt-1 text-sm font-medium text-gray-900" th:text="${user.fullName}">Name</dd>
                     </div>
                 </dl>

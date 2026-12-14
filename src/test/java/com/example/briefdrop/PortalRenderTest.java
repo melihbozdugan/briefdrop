@@ -143,4 +143,20 @@ class PortalRenderTest {
                 .andExpect(content().string(containsString("color-scheme: dark")))
                 .andExpect(content().string(containsString("data-bd-theme-toggle")));
     }
+
+    @Test
+    void unknownMagicTokenReturns404WithCleanInvalidPage() throws Exception {
+        mockMvc.perform(get("/portal/does-not-exist").param("lang", "en"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Link Expired or Invalid")))
+                .andExpect(content().string(not(containsString("Whitelabel Error Page"))));
+    }
+
+    @Test
+    void unknownShortPortalSlugReturns404WithCleanInvalidPage() throws Exception {
+        mockMvc.perform(get("/p/does-not-exist").param("lang", "en"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(containsString("Link Expired or Invalid")))
+                .andExpect(content().string(not(containsString("Whitelabel Error Page"))));
+    }
 }

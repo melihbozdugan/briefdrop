@@ -73,10 +73,10 @@ public class PortalController {
     }
 
     @GetMapping("/portal/{token}")
-    public String portal(@PathVariable String token, Model model) {
+    public String portal(@PathVariable String token, Model model, HttpServletResponse response) {
         return projectRepository.findByMagicToken(token)
             .map(project -> renderPortal(project, "/portal/" + token, model))
-            .orElse("portal-invalid");
+            .orElseGet(() -> invalidPortal(response));
     }
 
     /**
@@ -85,10 +85,20 @@ public class PortalController {
      * legacy magic-token URL, including language switching and AI verification.
      */
     @GetMapping("/p/{slug}")
-    public String shortPortal(@PathVariable String slug, Model model) {
+    public String shortPortal(@PathVariable String slug, Model model, HttpServletResponse response) {
         return projectRepository.findBySlug(slug)
             .map(project -> renderPortal(project, "/p/" + slug, model))
-            .orElse("portal-invalid");
+            .orElseGet(() -> invalidPortal(response));
+    }
+
+    /**
+     * Renders the clean "link expired" view for unknown or revoked portals while
+     * returning a real 404 status so crawlers, monitoring and browsers do not
+     * treat the page as a valid resource.
+     */
+    private String invalidPortal(HttpServletResponse response) {
+        response.setStatus(HttpStatus.NOT_FOUND.value());
+        return "portal-invalid";
     }
 
     private String renderPortal(Project project, String portalPath, Model model) {

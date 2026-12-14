@@ -28,11 +28,11 @@
                 </div>
                 <dl class="flex items-center gap-5 shrink-0">
                     <div>
-                        <dt class="text-[11px] uppercase tracking-wide text-slate-400" th:text="#{reminders.activeCount}">Active</dt>
+                        <dt class="text-[11px] uppercase tracking-wide bd-dt" th:text="#{reminders.activeCount}">Active</dt>
                         <dd class="text-lg font-semibold text-gray-900" th:text="${activeReminderCount}">0</dd>
                     </div>
                     <div>
-                        <dt class="text-[11px] uppercase tracking-wide text-slate-400" th:text="#{reminders.missingCount}">Missing</dt>
+                        <dt class="text-[11px] uppercase tracking-wide bd-dt" th:text="#{reminders.missingCount}">Missing</dt>
                         <dd class="text-lg font-semibold text-gray-900" th:text="${missingItemCount}">0</dd>
                     </div>
                 </dl>
