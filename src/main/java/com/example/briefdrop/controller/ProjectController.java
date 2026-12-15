@@ -57,6 +57,10 @@ import jakarta.servlet.http.HttpServletResponse;
 public class ProjectController {
 
     private static final long MAX_ZIP_BYTES = 250L * 1024L * 1024L;
+    private static final List<String> VALID_FIELD_TYPES = List.of(
+        "TEXT", "LONG_TEXT", "FILE", "PASSWORD", "URL", "NUMBER", "EMAIL");
+    private static final int MIN_FILE_SIZE_MB = 1;
+    private static final int MAX_FILE_SIZE_MB = 500;
 
     private final ProjectRepository projectRepository;
     private final TemplateRepository templateRepository;
@@ -289,7 +293,7 @@ public class ProjectController {
         // legacy reminder rows here only produced dead queue entries.
         redirect.addFlashAttribute("success",
                 messageSource.getMessage("proj.created", null, LocaleContextHolder.getLocale()));
-        return "redirect:/app/projects/" + project.getId() + "/link";
+        return "redirect:/app/projects/" + project.getId() + "/fields?setup=true";
     }
 
     /** Parses an ISO date coming from the modal; blank means "no due date". */
@@ -412,6 +416,285 @@ public class ProjectController {
         model.addAttribute("portalUrl", portalUrl);
         model.addAttribute("user", user);
         return "project-link";
+    }
+
+    /**
+     * Per-project brief field editor. Ownership is enforced with
+     * {@code findByIdAndUserId}; another user's project id simply 404s.
+     */
+    @GetMapping("/{id}/fields")
+    @Transactional(readOnly = true)
+    public String fieldsForm(@PathVariable Long id,
+                             @RequestParam(defaultValue = "false") boolean setup,
+                             @AuthenticationPrincipal UserDetails principal,
+                             Model model) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        List<FormField> fields = project.getTemplate() == null
+            ? List.of()
+            : new java.util.ArrayList<>(project.getTemplate().getFields());
+
+        Map<Long, Integer> uploadCounts = fieldUploadCounts(project.getId());
+
+        model.addAttribute("project", project);
+        model.addAttribute("fields", fields);
+        model.addAttribute("fieldUploadCounts", uploadCounts);
+        model.addAttribute("fieldTypes", VALID_FIELD_TYPES);
+        model.addAttribute("setup", setup);
+        model.addAttribute("user", user);
+        return "project-fields";
+    }
+
+    /**
+     * Saves the project-specific brief fields. Existing fields are updated in
+     * place (so uploaded files keep their FK), new rows are inserted and only
+     * fields without client uploads are removed. A legacy project still bound
+     * to a shared/system template is first detached into an ad-hoc copy.
+     */
+    @PostMapping("/{id}/fields")
+    @Transactional
+    public String saveFields(@PathVariable Long id,
+                             @RequestParam(required = false) String[] fieldId,
+                             @RequestParam(required = false) String[] fieldLabel,
+                             @RequestParam(required = false) String[] fieldType,
+                             @RequestParam(required = false) String[] fieldDesc,
+                             @RequestParam(required = false) String[] fieldRequired,
+                             @RequestParam(required = false) String[] fieldMaxSize,
+                             @RequestParam(required = false) String[] fieldFileTypes,
+                             @RequestParam(defaultValue = "false") boolean setup,
+                             @AuthenticationPrincipal UserDetails principal,
+                             RedirectAttributes redirect) {
+        User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        Project project = projectRepository.findByIdAndUserId(id, user.getId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        boolean hasLabel = false;
+        if (fieldLabel != null) {
+            for (String label : fieldLabel) {
+                if (label != null && !label.isBlank()) {
+                    hasLabel = true;
+                    break;
+                }
+            }
+        }
+        if (!hasLabel) {
+            redirect.addFlashAttribute("error",
+                messageSource.getMessage("proj.fields.validation", null, LocaleContextHolder.getLocale()));
+            return fieldsRedirect(id, setup);
+        }
+
+        Template template = project.getTemplate();
+        if (template == null) {
+            template = new Template();
+            template.setUser(project.getUser());
+            template.setName(detachedTemplateName(project));
+            template.setDefault(false);
+            template.setAdhoc(true);
+            project.setTemplate(template);
+        }
+
+        List<UploadedFile> uploads = uploadedFileRepository.findByProjectIdWithFormField(project.getId());
+
+        // Legacy projects may still point at a shared system/user template.
+        // Move them onto a private ad-hoc copy before any edit so the library
+        // template and other projects are never touched.
+        Map<Long, FormField> remapped = new java.util.HashMap<>();
+        if (!template.isAdhoc()) {
+            Template copy = new Template();
+            copy.setUser(project.getUser());
+            copy.setName(detachedTemplateName(project));
+            copy.setDefault(false);
+            copy.setAdhoc(true);
+            for (FormField source : template.getFields()) {
+                FormField clone = newFormField(source.getLabel(), source.getFieldType(),
+                    source.getDescription(), source.getPlaceholderText(), source.getAllowedFileTypes(),
+                    source.getMaxFileSizeMb(), source.isRequired());
+                clone.setMaxCount(source.getMaxCount());
+                clone.setSortOrder(source.getSortOrder());
+                clone.setTemplate(copy);
+                copy.getFields().add(clone);
+                if (source.getId() != null) {
+                    remapped.put(source.getId(), clone);
+                }
+            }
+            // Persist the copy first so the new field ids exist before uploads
+            // are re-pointed at them.
+            templateRepository.saveAndFlush(copy);
+            for (UploadedFile upload : uploads) {
+                if (upload.getFormField() != null) {
+                    FormField replacement = remapped.get(upload.getFormField().getId());
+                    if (replacement != null) {
+                        upload.setFormField(replacement);
+                    }
+                }
+            }
+            project.setTemplate(copy);
+            template = copy;
+        }
+
+        Map<Long, Integer> uploadCounts = new java.util.HashMap<>();
+        for (UploadedFile upload : uploads) {
+            if (upload.getFormField() != null && upload.getFormField().getId() != null) {
+                uploadCounts.merge(upload.getFormField().getId(), 1, Integer::sum);
+            }
+        }
+
+        Set<FormField> kept = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        int sortOrder = 0;
+        if (fieldLabel != null) {
+            for (int i = 0; i < fieldLabel.length; i++) {
+                String label = fieldLabel[i] == null ? "" : fieldLabel[i].trim();
+                if (label.isEmpty()) {
+                    continue;
+                }
+
+                Long submittedId = parseLongOrNull(arrayAt(fieldId, i));
+                FormField target = null;
+                if (submittedId != null) {
+                    target = remapped.get(submittedId);
+                    if (target == null) {
+                        target = findField(template, submittedId);
+                    }
+                }
+                if (target == null) {
+                    target = new FormField();
+                    target.setTemplate(template);
+                    target.setMaxCount(1);
+                    template.getFields().add(target);
+                }
+
+                target.setLabel(truncate(label, 200));
+                target.setFieldType(normalizeFieldType(arrayAt(fieldType, i)));
+                target.setDescription(truncate(arrayAt(fieldDesc, i), 500));
+                target.setRequired(parseRequired(arrayAt(fieldRequired, i)));
+                target.setMaxFileSizeMb(parseBoundedInt(arrayAt(fieldMaxSize, i)));
+                target.setAllowedFileTypes(truncate(arrayAt(fieldFileTypes, i), 300));
+                target.setSortOrder(sortOrder++);
+                kept.add(target);
+            }
+        }
+
+        boolean blockedDeletion = false;
+        for (FormField existing : new java.util.ArrayList<>(template.getFields())) {
+            if (kept.contains(existing)) {
+                continue;
+            }
+            int uploadCount = existing.getId() == null
+                ? 0
+                : uploadCounts.getOrDefault(existing.getId(), 0);
+            if (uploadCount > 0) {
+                // Never let a field with client submissions hit the FK
+                // constraint (HTTP 500); keep it and tell the owner why.
+                existing.setSortOrder(sortOrder++);
+                blockedDeletion = true;
+            } else {
+                template.getFields().remove(existing);
+            }
+        }
+
+        templateRepository.saveAndFlush(template);
+
+        if (setup) {
+            redirect.addFlashAttribute("success",
+                messageSource.getMessage("proj.fields.savedSetup", null, LocaleContextHolder.getLocale()));
+            return "redirect:/app/projects/" + id + "/link";
+        }
+
+        redirect.addFlashAttribute("success",
+            messageSource.getMessage("proj.fields.saved", null, LocaleContextHolder.getLocale()));
+        if (blockedDeletion) {
+            redirect.addFlashAttribute("warning",
+                messageSource.getMessage("proj.fields.deleteBlocked", null, LocaleContextHolder.getLocale()));
+        }
+        return "redirect:/app/projects/" + id;
+    }
+
+    private String fieldsRedirect(Long id, boolean setup) {
+        return "redirect:/app/projects/" + id + "/fields" + (setup ? "?setup=true" : "");
+    }
+
+    private Map<Long, Integer> fieldUploadCounts(Long projectId) {
+        Map<Long, Integer> counts = new java.util.HashMap<>();
+        for (UploadedFile file : uploadedFileRepository.findByProjectIdWithFormField(projectId)) {
+            if (file.getFormField() != null && file.getFormField().getId() != null) {
+                counts.merge(file.getFormField().getId(), 1, Integer::sum);
+            }
+        }
+        return counts;
+    }
+
+    private FormField findField(Template template, Long fieldId) {
+        for (FormField field : template.getFields()) {
+            if (fieldId.equals(field.getId())) {
+                return field;
+            }
+        }
+        return null;
+    }
+
+    private String detachedTemplateName(Project project) {
+        String base = project.getName() == null ? "Project" : project.getName().trim();
+        if (base.isEmpty()) {
+            base = "Project";
+        }
+        String suffix = " Checklist";
+        int maxBase = 200 - suffix.length();
+        if (base.length() > maxBase) {
+            base = base.substring(0, maxBase);
+        }
+        return base + suffix;
+    }
+
+    private String arrayAt(String[] values, int index) {
+        return values != null && index < values.length ? values[index] : null;
+    }
+
+    private Long parseLongOrNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private String normalizeFieldType(String candidate) {
+        if (candidate == null) {
+            return "TEXT";
+        }
+        String normalized = candidate.trim().toUpperCase(Locale.ROOT);
+        return VALID_FIELD_TYPES.contains(normalized) ? normalized : "TEXT";
+    }
+
+    private boolean parseRequired(String value) {
+        return value == null || value.isBlank() || Boolean.parseBoolean(value.trim());
+    }
+
+    private int parseBoundedInt(String value) {
+        if (value == null || value.isBlank()) {
+            return 10;
+        }
+        try {
+            int parsed = Integer.parseInt(value.trim());
+            return Math.max(MIN_FILE_SIZE_MB, Math.min(MAX_FILE_SIZE_MB, parsed));
+        } catch (NumberFormatException e) {
+            return 10;
+        }
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
     }
 
     @GetMapping("/{id}")

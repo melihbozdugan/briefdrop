@@ -13,6 +13,9 @@
         <div th:if="${error}"
              class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
              th:text="${error}">Error</div>
+        <div th:if="${warning}"
+             class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+             th:text="${warning}">Warning</div>
 
         <!-- ===== Header card: identity, status, progress, primary actions ===== -->
         <section class="bd-app-card p-5 sm:p-6 mb-6">
@@ -182,10 +185,9 @@
                    class="text-xs font-semibold text-slate-600 hover:text-gray-900 rounded-md px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
                    th:text="#{proj.editTitle}">Edit Project</a>
 
-                <a th:if="${project.template.user != null}"
-                   th:href="@{/app/templates/{tid}/edit(tid=${project.template.id})}"
+                <a th:href="@{/app/projects/{id}/fields(id=${project.id})}"
                    class="text-xs font-semibold text-slate-600 hover:text-gray-900 rounded-md px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
-                   th:text="#{proj.customizeFields}">Customize fields</a>
+                   th:text="#{proj.fields.edit}">Edit Fields</a>
 
                 <form th:if="${project.clientEmail != null and !project.clientEmail.isBlank()}"
                       th:action="@{/app/projects/{id}/chase(id=${project.id})}"

@@ -36,6 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -290,6 +291,7 @@ class AppPagesRenderTest {
                 "/app/projects/new",
                 "/app/projects/" + project.getId(),
                 "/app/projects/" + project.getId() + "/edit",
+                "/app/projects/" + project.getId() + "/fields",
                 "/app/projects/" + project.getId() + "/link",
                 "/app/templates",
                 "/app/templates/" + templateId,
@@ -405,7 +407,8 @@ class AppPagesRenderTest {
                         .param("templateId", String.valueOf(template.getId()))
                         .param("dueDate", "2027-02-14")
                         .param("clientName", "Modal Client"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/app/projects/*/fields?setup=true"));
 
         Project created = projectRepository.findByUserIdOrderByCreatedAtDesc(
                         userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).stream()
@@ -429,7 +432,8 @@ class AppPagesRenderTest {
                         .with(csrf())
                         .param("name", "Blank Brief Project")
                         .param("templateId", "BLANK"))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/app/projects/*/fields?setup=true"));
 
         Project created = projectRepository.findByUserIdOrderByCreatedAtDesc(
                         userRepository.findByEmail(OWNER_EMAIL).orElseThrow().getId()).stream()
