@@ -197,6 +197,30 @@
         .bd-file-badge-amber { color: #B45309; background-color: #FFFBEB; border-color: #FDE68A; }
         .bd-file-badge-slate { color: #475569; background-color: #F8FAFC; border-color: #E2E8F0; }
 
+        /* Conversion modal target cards */
+        .bd-convert-target {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.1875rem;
+            width: 100%;
+            text-align: left;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.625rem;
+            padding: 0.625rem 0.75rem;
+            cursor: pointer;
+            transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+        }
+        .bd-convert-target:hover { border-color: #99F6E4; background-color: #F0FDFA; }
+        .bd-convert-target:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        .bd-convert-target.is-selected {
+            border-color: #0F766E;
+            background-color: #F0FDFA;
+            box-shadow: inset 0 0 0 1px #0F766E;
+        }
+        .bd-convert-target:disabled { opacity: 0.6; cursor: not-allowed; }
+
         /* Toast notifications (right-bottom on desktop, bottom-center on mobile) */
         .bd-toast-wrap {
             position: fixed;
@@ -623,6 +647,17 @@
             color: #CBD5E1;
             background-color: rgba(148, 163, 184, 0.14);
             border-color: rgba(148, 163, 184, 0.30);
+        }
+        html.dark .bd-convert-target {
+            background-color: #0F172A;
+            border-color: #334155;
+            color: #E2E8F0;
+        }
+        html.dark .bd-convert-target:hover { background-color: #1E293B; border-color: #14B8A6; }
+        html.dark .bd-convert-target.is-selected {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: #10B981;
+            box-shadow: inset 0 0 0 1px #10B981;
         }
 
         /* Soft tinted boxes: never leave a bright near-white block in dark mode */

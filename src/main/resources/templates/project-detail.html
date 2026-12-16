@@ -257,9 +257,16 @@
                                     <span class="truncate font-medium" th:text="${uf.originalFilename}">filename</span>
                                     <span class="text-slate-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 0, 1) + ' KB'}">0 KB</span>
                                 </p>
-                                <a th:href="@{/app/projects/{pid}/files/{fid}(pid=${project.id}, fid=${uf.id})}"
-                                   class="shrink-0 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
-                                   th:text="#{proj.download}">Download</a>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button th:if="${@conversionRouter.supportsConversion(uf.originalFilename)}"
+                                            type="button"
+                                            th:attr="data-bd-convert-open=${'bd-convert-modal-' + uf.id}"
+                                            class="text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                                            th:text="#{proj.convert}">Convert</button>
+                                    <a th:href="@{/app/projects/{pid}/files/{fid}(pid=${project.id}, fid=${uf.id})}"
+                                       class="shrink-0 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                                       th:text="#{proj.download}">Download</a>
+                                </div>
                             </div>
 
                             <div th:if="${uf.textValue != null and !#strings.isEmpty(uf.textValue)}"
@@ -290,6 +297,84 @@
                                             class="text-[11px] font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
                                             th:text="#{proj.retryAi}">Retry AI</button>
                                 </form>
+                            </div>
+
+                            <!-- Convert modal: one compact dialog per convertible file -->
+                            <div th:if="${@conversionRouter.supportsConversion(uf.originalFilename)}"
+                                 th:id="${'bd-convert-modal-' + uf.id}"
+                                 data-bd-convert-modal
+                                 th:attr="data-convert-url=@{/app/projects/{pid}/files/{fid}/convert(pid=${project.id}, fid=${uf.id})},
+                                          data-error-default=#{proj.convert.error},
+                                          data-success=#{proj.convert.success}"
+                                 class="hidden fixed inset-0 z-[80]">
+                                <div data-bd-convert-close class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+                                <div class="relative z-10 flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+                                    <div role="dialog" aria-modal="true"
+                                         th:attr="aria-labelledby=${'bd-convert-title-' + uf.id}"
+                                         data-bd-modal-panel
+                                         class="w-full sm:max-w-md bd-app-card max-h-[90vh] overflow-y-auto rounded-b-none sm:rounded-xl p-4 sm:p-5">
+                                        <div class="flex items-start justify-between gap-3 mb-3">
+                                            <div class="min-w-0">
+                                                <h2 th:id="${'bd-convert-title-' + uf.id}"
+                                                    class="text-base font-semibold tracking-tight text-gray-900"
+                                                    th:text="#{proj.convert.title}">Convert file</h2>
+                                                <p class="text-xs text-slate-500 mt-0.5" th:text="#{proj.convert.subtitle}">Choose an output format.</p>
+                                            </div>
+                                            <button type="button" data-bd-convert-close
+                                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                                                    th:attr="aria-label=#{proj.convert.close}">
+                                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                                                </svg>
+                                            </button>
+                                        </div>
+
+                                        <div class="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 mb-4 min-w-0">
+                                            <span th:class="${@fileBadge.badgeClass(uf.originalFilename)}"
+                                                  th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
+                                            <span class="text-xs font-medium text-gray-800 truncate min-w-0" th:text="${uf.originalFilename}">filename</span>
+                                        </div>
+
+                                        <p class="block text-xs font-medium text-slate-600 mb-2" th:text="#{proj.convert.target}">Output format</p>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <button type="button"
+                                                    th:each="target : ${@conversionRouter.getSupportedTargets(uf.originalFilename)}"
+                                                    data-bd-convert-target
+                                                    th:attr="data-target=${target.targetFormat},data-mode=${target.mode.name()},data-label=${target.label}"
+                                                    class="bd-convert-target">
+                                                <span class="text-sm font-semibold text-gray-900" th:text="${target.label}">PDF</span>
+                                                <span class="text-[10px] font-medium text-teal-700"
+                                                      th:text="${target.mode.name() == 'AI' ? #messages.msg('proj.convert.aiBadge') : #messages.msg('proj.convert.instantBadge')}">Instant · Free</span>
+                                            </button>
+                                        </div>
+
+                                        <div data-bd-convert-custom-wrap class="hidden mt-3">
+                                            <label th:for="${'bd-convert-instruction-' + uf.id}"
+                                                   class="block text-xs font-medium text-slate-600 mb-1"
+                                                   th:text="#{proj.convert.instructionLabel}">Custom instruction (optional)</label>
+                                            <textarea th:id="${'bd-convert-instruction-' + uf.id}"
+                                                      data-bd-convert-instruction
+                                                      rows="3"
+                                                      class="bd-input resize-y !text-xs"
+                                                      th:placeholder="#{proj.convert.instructionPlaceholder}"></textarea>
+                                        </div>
+
+                                        <p data-bd-convert-error class="hidden mt-3 text-xs text-red-600 break-words" role="alert"></p>
+
+                                        <input type="hidden" data-bd-csrf-input
+                                               th:attr="data-name=${_csrf.parameterName},value=${_csrf.token}" />
+
+                                        <div class="mt-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                                            <button type="button" data-bd-convert-close
+                                                    class="bd-btn-secondary w-full sm:w-auto"
+                                                    th:text="#{proj.convert.cancel}">Cancel</button>
+                                            <button type="button" data-bd-convert-submit disabled
+                                                    th:attr="data-label=#{proj.convert.submit},data-converting-label=#{proj.convert.converting}"
+                                                    class="bd-btn-primary w-full sm:w-auto"
+                                                    th:text="#{proj.convert.submit}">Convert</button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -658,6 +743,202 @@
                     })
                     .catch(function () { });
             }, 5000);
+        })();
+    </script>
+
+    <script>
+        (function () {
+            var modals = Array.prototype.slice.call(document.querySelectorAll('[data-bd-convert-modal]'));
+            if (!modals.length) {
+                return;
+            }
+
+            function setBusy(modal, busy) {
+                var submit = modal.querySelector('[data-bd-convert-submit]');
+                modal.querySelectorAll('[data-bd-convert-target]').forEach(function (button) {
+                    button.disabled = busy;
+                });
+                if (submit) {
+                    submit.disabled = busy || !modal.dataset.selectedTarget;
+                    var label = busy
+                        ? (submit.getAttribute('data-converting-label') || submit.textContent)
+                        : (submit.getAttribute('data-label') || submit.textContent);
+                    submit.textContent = label;
+                }
+            }
+
+            function showError(modal, message) {
+                var errorEl = modal.querySelector('[data-bd-convert-error]');
+                if (!errorEl) {
+                    return;
+                }
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+            }
+
+            function resetModal(modal) {
+                modal.dataset.selectedTarget = '';
+                modal.dataset.selectedMode = '';
+                modal.querySelectorAll('[data-bd-convert-target]').forEach(function (button) {
+                    button.classList.remove('is-selected');
+                    button.disabled = false;
+                });
+                var customWrap = modal.querySelector('[data-bd-convert-custom-wrap]');
+                if (customWrap) {
+                    customWrap.classList.add('hidden');
+                }
+                var instruction = modal.querySelector('[data-bd-convert-instruction]');
+                if (instruction) {
+                    instruction.value = '';
+                }
+                var errorEl = modal.querySelector('[data-bd-convert-error]');
+                if (errorEl) {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('hidden');
+                }
+                var submit = modal.querySelector('[data-bd-convert-submit]');
+                if (submit) {
+                    submit.disabled = true;
+                    submit.textContent = submit.getAttribute('data-label') || submit.textContent;
+                }
+            }
+
+            function closeModal(modal) {
+                if (!modal) {
+                    return;
+                }
+                modal.classList.add('hidden');
+                document.body.style.overflow = '';
+                resetModal(modal);
+            }
+
+            function openModal(modal) {
+                if (!modal) {
+                    return;
+                }
+                resetModal(modal);
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                var firstTarget = modal.querySelector('[data-bd-convert-target]');
+                if (firstTarget) {
+                    firstTarget.focus();
+                }
+            }
+
+            document.querySelectorAll('[data-bd-convert-open]').forEach(function (trigger) {
+                trigger.addEventListener('click', function () {
+                    openModal(document.getElementById(trigger.getAttribute('data-bd-convert-open')));
+                });
+            });
+
+            modals.forEach(function (modal) {
+                modal.querySelectorAll('[data-bd-convert-close]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        closeModal(modal);
+                    });
+                });
+
+                modal.querySelectorAll('[data-bd-convert-target]').forEach(function (button) {
+                    button.addEventListener('click', function () {
+                        if (button.disabled) {
+                            return;
+                        }
+                        modal.querySelectorAll('[data-bd-convert-target]').forEach(function (other) {
+                            other.classList.remove('is-selected');
+                        });
+                        button.classList.add('is-selected');
+                        modal.dataset.selectedTarget = button.getAttribute('data-target') || '';
+                        modal.dataset.selectedMode = button.getAttribute('data-mode') || '';
+
+                        var customWrap = modal.querySelector('[data-bd-convert-custom-wrap]');
+                        if (customWrap) {
+                            customWrap.classList.toggle('hidden', modal.dataset.selectedMode !== 'AI');
+                        }
+                        var submit = modal.querySelector('[data-bd-convert-submit]');
+                        if (submit) {
+                            submit.disabled = !modal.dataset.selectedTarget;
+                        }
+                    });
+                });
+
+                var submit = modal.querySelector('[data-bd-convert-submit]');
+                if (!submit) {
+                    return;
+                }
+                submit.addEventListener('click', function () {
+                    var targetFormat = modal.dataset.selectedTarget;
+                    if (!targetFormat) {
+                        return;
+                    }
+                    var errorEl = modal.querySelector('[data-bd-convert-error]');
+                    if (errorEl) {
+                        errorEl.textContent = '';
+                        errorEl.classList.add('hidden');
+                    }
+
+                    var csrf = modal.querySelector('[data-bd-csrf-input]');
+                    var body = new URLSearchParams();
+                    if (csrf) {
+                        body.append(csrf.getAttribute('data-name') || '_csrf', csrf.value);
+                    }
+                    body.append('targetFormat', targetFormat);
+                    if (modal.dataset.selectedMode === 'AI') {
+                        var instruction = modal.querySelector('[data-bd-convert-instruction]');
+                        if (instruction && instruction.value.trim()) {
+                            body.append('customInstruction', instruction.value.trim());
+                        }
+                    }
+
+                    setBusy(modal, true);
+                    var defaultError = modal.getAttribute('data-error-default') || 'Conversion failed.';
+                    fetch(modal.getAttribute('data-convert-url'), {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'Accept': 'application/json'
+                        },
+                        body: body.toString()
+                    }).then(function (response) {
+                        if (!response.ok) {
+                            return response.json().catch(function () { return {}; }).then(function (data) {
+                                throw new Error((data && data.error) ? data.error : defaultError);
+                            });
+                        }
+                        var filename = response.headers.get('X-Converted-Filename') || 'converted';
+                        return response.blob().then(function (blob) {
+                            var objectUrl = URL.createObjectURL(blob);
+                            var link = document.createElement('a');
+                            link.href = objectUrl;
+                            link.download = filename;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1500);
+
+                            var successMessage = modal.getAttribute('data-success') || '';
+                            closeModal(modal);
+                            if (typeof window.bdToast === 'function' && successMessage) {
+                                window.bdToast(successMessage, 'success');
+                            }
+                        });
+                    }).catch(function (error) {
+                        setBusy(modal, false);
+                        showError(modal, (error && error.message) ? error.message : defaultError);
+                    });
+                });
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key !== 'Escape') {
+                    return;
+                }
+                modals.forEach(function (modal) {
+                    if (!modal.classList.contains('hidden')) {
+                        closeModal(modal);
+                    }
+                });
+            });
         })();
     </script>
 
