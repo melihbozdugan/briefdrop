@@ -141,9 +141,24 @@
 
                                     <div th:if="${existingMap.containsKey(field.id) and existingMap.get(field.id).originalFilename != null and !existingMap.get(field.id).originalFilename.isBlank() and existingMap.get(field.id).filePath != null}"
                                          th:with="uf=${existingMap.get(field.id)}"
-                                         class="mb-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-gray-700 break-all"
-                                         th:text="${#messages.msg('portal.uploadedFile') + ' ' + uf.originalFilename + (uf.fileSize != null ? ' (' + (uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB') + ')' : '') + ' — ' + #messages.msg('portal.replaceHint')}">
-                                        Uploaded file
+                                         class="mb-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-gray-700">
+                                        <div class="flex items-start gap-2 min-w-0">
+                                            <span th:class="${@fileBadge.badgeClass(uf.originalFilename)}"
+                                                  th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
+                                            <div class="min-w-0">
+                                                <p class="break-all leading-relaxed">
+                                                    <span class="font-medium" th:text="${uf.originalFilename}">filename</span>
+                                                    <span th:if="${uf.fileSize != null}"
+                                                          class="text-slate-500"
+                                                          th:with="sizeLabel=${uf.fileSize >= 1048576 ? #numbers.formatDecimal(uf.fileSize / 1048576.0, 1, 1) + ' MB' : #numbers.formatDecimal(uf.fileSize / 1024.0, 1, 0) + ' KB'}"
+                                                          th:text="|(${sizeLabel})|">(0 KB)</span>
+                                                </p>
+                                                <p class="text-slate-500 mt-0.5">
+                                                    <span th:text="#{portal.uploadedFile}">Uploaded file:</span>
+                                                    <span th:text="#{portal.replaceHint}">select a new file below to replace</span>
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <div class="file-field">
@@ -163,9 +178,11 @@
                                     </div>
 
                                     <div th:each="uf : ${existing}" th:if="${uf.formField.id == field.id and uf.filePath != null}"
-                                         class="mt-2 text-xs text-emerald-700 flex items-center gap-2">
-                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                        <span th:text="${#messages.msg('portal.uploadedPrefix') + ' ' + uf.originalFilename}">Uploaded</span>
+                                         class="mt-2 text-xs text-emerald-700 flex items-start gap-2 min-w-0">
+                                        <svg class="w-3.5 h-3.5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        <span th:class="${@fileBadge.badgeClass(uf.originalFilename) + ' mt-0.5'}"
+                                              th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
+                                        <span class="min-w-0 break-all" th:text="${#messages.msg('portal.uploadedPrefix') + ' ' + uf.originalFilename}">Uploaded</span>
                                     </div>
                                 </div>
 

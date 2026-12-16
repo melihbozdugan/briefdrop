@@ -17,6 +17,7 @@ import com.example.briefdrop.repository.UserRepository;
 import com.example.briefdrop.service.AgentWorkerService;
 import com.example.briefdrop.service.PortalRateLimiter;
 import com.example.briefdrop.service.ProjectOverviewService;
+import com.example.briefdrop.service.StorageService;
 import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,6 +95,9 @@ class SecurityHardeningTest {
     @Autowired
     private PortalRateLimiter portalRateLimiter;
 
+    @Autowired
+    private StorageService storageService;
+
     private User owner;
     private Template template;
     private Project project;
@@ -164,8 +168,8 @@ class SecurityHardeningTest {
     @Test
     void dangerousMimeTypeIsRejectedForAnInnocuousExtension() throws Exception {
         MockMultipartFile disguised = new MockMultipartFile(
-            "file_" + fileField.getId(), "notes.txt", "image/svg+xml",
-            "<svg onload=alert(1)>".getBytes(StandardCharsets.UTF_8));
+            "file_" + fileField.getId(), "notes.txt", "application/javascript",
+            "alert(1)".getBytes(StandardCharsets.UTF_8));
 
         mockMvc.perform(multipart("/p/" + project.getSlug())
                 .file(disguised)
@@ -173,6 +177,88 @@ class SecurityHardeningTest {
             .andExpect(status().is3xxRedirection());
 
         assertTrue(uploadedFileRepository.findByProjectId(project.getId()).isEmpty());
+    }
+
+    @Test
+    void svgWithScriptAndEventHandlersIsSanitizedInsteadOfRejected() throws Exception {
+        String payload = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" "
+            + "\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n"
+            + "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" "
+            + "onload=\"alert(1)\" width=\"40\" height=\"40\">\n"
+            + "  <script>alert('xss')</script>\n"
+            + "  <rect width=\"10\" height=\"10\" fill=\"red\" onclick=\"alert(2)\"/>\n"
+            + "  <a xlink:href=\"javascript:alert(3)\" href=\"javascript:alert(4)\" "
+            + "src=\"vbscript:msgbox(1)\"><rect width=\"5\" height=\"5\"/></a>\n"
+            + "  <foreignObject><div xmlns=\"http://www.w3.org/1999/xhtml\">bad</div></foreignObject>\n"
+            + "  <iframe src=\"data:text/html,&lt;script&gt;alert(5)&lt;/script&gt;\"></iframe>\n"
+            + "</svg>";
+
+        MockMultipartFile svg = new MockMultipartFile(
+            "file_" + fileField.getId(), "logo.svg", "image/svg+xml",
+            payload.getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/p/" + project.getSlug())
+                .file(svg)
+                .with(csrf()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/p/" + project.getSlug() + "?success"));
+
+        List<UploadedFile> saved = uploadedFileRepository.findByProjectId(project.getId());
+        assertEquals(1, saved.size(), "Sanitized SVG must be stored");
+        UploadedFile stored = saved.get(0);
+        assertEquals("logo.svg", stored.getOriginalFilename());
+        assertTrue(stored.getFilePath() != null && stored.getFilePath().endsWith(".svg"));
+
+        String sanitized = new String(storageService.loadBytes(stored.getFilePath()), StandardCharsets.UTF_8);
+        String lower = sanitized.toLowerCase();
+        assertTrue(sanitized.contains("<svg"));
+        assertTrue(sanitized.contains("<rect"));
+        assertFalse(lower.contains("<script"), "script blocks must be stripped");
+        assertFalse(lower.contains("onload"), "event attributes must be stripped");
+        assertFalse(lower.contains("onclick"), "event attributes must be stripped");
+        assertFalse(lower.contains("javascript:"), "javascript URLs must be stripped");
+        assertFalse(lower.contains("vbscript:"), "vbscript URLs must be stripped");
+        assertFalse(lower.contains("data:text/html"), "data:text/html URLs must be stripped");
+        assertFalse(lower.contains("foreignobject"), "foreignObject blocks must be stripped");
+        assertFalse(lower.contains("iframe"), "iframe blocks must be stripped");
+        assertFalse(lower.contains("<!doctype"), "DOCTYPE declarations must be stripped");
+
+        mockMvc.perform(get("/p/" + project.getSlug()).param("lang", "en"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("bd-file-badge-indigo")))
+            .andExpect(content().string(containsString(">SVG<")));
+    }
+
+    @Test
+    void invalidSvgIsRejectedAndNotPersisted() throws Exception {
+        MockMultipartFile invalid = new MockMultipartFile(
+            "file_" + fileField.getId(), "broken.svg", "image/svg+xml",
+            "<html><body>not an svg</body></html>".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(multipart("/p/" + project.getSlug())
+                .file(invalid)
+                .with(csrf()))
+            .andExpect(status().is3xxRedirection());
+
+        assertTrue(uploadedFileRepository.findByProjectId(project.getId()).isEmpty());
+    }
+
+    @Test
+    void htmlJsAndExeUploadsRemainRejected() throws Exception {
+        for (String filename : List.of("page.html", "bundle.js", "setup.exe")) {
+            MockMultipartFile file = new MockMultipartFile(
+                "file_" + fileField.getId(), filename, "application/octet-stream",
+                "dangerous".getBytes(StandardCharsets.UTF_8));
+
+            mockMvc.perform(multipart("/p/" + project.getSlug())
+                    .file(file)
+                    .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+            assertTrue(uploadedFileRepository.findByProjectId(project.getId()).isEmpty(),
+                filename + " must remain blocked");
+        }
     }
 
     @Test

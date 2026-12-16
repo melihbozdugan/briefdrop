@@ -252,6 +252,8 @@
                                     <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                                     </svg>
+                                    <span th:class="${@fileBadge.badgeClass(uf.originalFilename)}"
+                                          th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
                                     <span class="truncate font-medium" th:text="${uf.originalFilename}">filename</span>
                                     <span class="text-slate-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 0, 1) + ' KB'}">0 KB</span>
                                 </p>

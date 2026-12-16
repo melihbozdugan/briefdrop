@@ -7,7 +7,9 @@ import com.example.briefdrop.service.AgentQueueService;
 import com.example.briefdrop.service.AiLanguage;
 import com.example.briefdrop.service.NotificationService;
 import com.example.briefdrop.service.PortalRateLimiter;
+import com.example.briefdrop.service.SanitizedMultipartFile;
 import com.example.briefdrop.service.StorageService;
+import com.example.briefdrop.service.SvgSanitizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,13 +43,14 @@ public class PortalController {
     private final AgentQueueService agentQueueService;
     private final NotificationService notificationService;
     private final PortalRateLimiter portalRateLimiter;
+    private final SvgSanitizer svgSanitizer;
 
     private static final Set<String> DANGEROUS_EXTENSIONS = Set.of(
-        ".html", ".htm", ".svg", ".xhtml", ".js", ".mjs", ".exe", ".msi",
+        ".html", ".htm", ".xhtml", ".js", ".mjs", ".exe", ".msi",
         ".bat", ".cmd", ".sh", ".ps1", ".php", ".jsp", ".jar", ".dll");
 
     private static final Set<String> DANGEROUS_MIME_TYPES = Set.of(
-        "text/html", "application/xhtml+xml", "image/svg+xml", "application/javascript",
+        "text/html", "application/xhtml+xml", "application/javascript",
         "text/javascript", "application/ecmascript", "text/ecmascript",
         "application/x-msdownload", "application/x-msdos-program", "application/x-sh",
         "application/x-bat", "application/x-php", "application/java-archive",
@@ -57,19 +60,21 @@ public class PortalController {
                             StorageService storageService, AgentQueueService agentQueueService,
                             NotificationService notificationService) {
         this(projectRepository, uploadedFileRepository, storageService, agentQueueService,
-            notificationService, new PortalRateLimiter());
+            notificationService, new PortalRateLimiter(), new SvgSanitizer());
     }
 
     @Autowired
     public PortalController(ProjectRepository projectRepository, UploadedFileRepository uploadedFileRepository,
                             StorageService storageService, AgentQueueService agentQueueService,
-                            NotificationService notificationService, PortalRateLimiter portalRateLimiter) {
+                            NotificationService notificationService, PortalRateLimiter portalRateLimiter,
+                            SvgSanitizer svgSanitizer) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.storageService = storageService;
         this.agentQueueService = agentQueueService;
         this.notificationService = notificationService;
         this.portalRateLimiter = portalRateLimiter;
+        this.svgSanitizer = svgSanitizer;
     }
 
     @GetMapping("/portal/{token}")
@@ -316,6 +321,17 @@ public class PortalController {
                     }
                 }
 
+                if (isSvgUpload(uploaded)) {
+                    try {
+                        byte[] sanitized = svgSanitizer.sanitize(uploaded.getBytes());
+                        uploaded = new SanitizedMultipartFile(uploaded, sanitized);
+                    } catch (IllegalArgumentException e) {
+                        redirect.addFlashAttribute("error",
+                            "\"" + field.getLabel() + "\" is not a valid SVG file.");
+                        return "redirect:" + portalPath;
+                    }
+                }
+
                 String safeName = sanitizeFilename(uploaded.getOriginalFilename());
                 String key = storageService.store(uploaded, safeName);
 
@@ -438,7 +454,19 @@ public class PortalController {
         if (DANGEROUS_MIME_TYPES.contains(mime)) {
             return true;
         }
-        return mime.contains("html") || mime.contains("javascript") || mime.contains("svg");
+        return mime.contains("html") || mime.contains("javascript");
+    }
+
+    private boolean isSvgUpload(MultipartFile uploaded) {
+        if (".svg".equals(extensionOf(uploaded.getOriginalFilename()))) {
+            return true;
+        }
+        String contentType = uploaded.getContentType();
+        if (contentType == null || contentType.isBlank()) {
+            return false;
+        }
+        String mime = contentType.toLowerCase(Locale.ROOT).split(";")[0].trim();
+        return "image/svg+xml".equals(mime);
     }
 
     private String extensionOf(String originalFilename) {

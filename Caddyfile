@@ -16,9 +16,9 @@ www.{$DOMAIN:briefdrop.io} {
 {$DOMAIN:briefdrop.io} {
 	encode zstd gzip
 
-	# Cap request bodies (matches the 50 MB upload limit)
+	# Cap request bodies (matches the 100 MB upload limit)
 	request_body {
-		max_size 50MB
+		max_size 100MB
 	}
 
 	reverse_proxy app:8080
