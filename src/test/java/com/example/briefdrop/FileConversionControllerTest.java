@@ -74,8 +74,12 @@ class FileConversionControllerTest {
     private Project project;
     private FormField fileField;
 
+    @Autowired
+    private com.example.briefdrop.repository.FileConversionJobRepository fileConversionJobRepository;
+
     @BeforeEach
     void seedData() {
+        fileConversionJobRepository.deleteAll();
         uploadedFileRepository.deleteAll();
         projectRepository.deleteAll();
         templateRepository.deleteAll();
@@ -109,6 +113,7 @@ class FileConversionControllerTest {
 
     @AfterEach
     void cleanUp() {
+        fileConversionJobRepository.deleteAll();
         uploadedFileRepository.deleteAll();
         projectRepository.deleteAll();
         templateRepository.deleteAll();

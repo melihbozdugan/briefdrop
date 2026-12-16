@@ -1,5 +1,7 @@
 package com.example.briefdrop.controller;
 
+import com.example.briefdrop.conversion.ConversionQuotaService;
+import com.example.briefdrop.entity.FileConversionJob;
 import com.example.briefdrop.entity.Plan;
 import com.example.briefdrop.entity.Project;
 import com.example.briefdrop.entity.Template;
@@ -76,6 +78,8 @@ public class ProjectController {
     private final ProjectDeletionService projectDeletionService;
     private final ProjectSlugService projectSlugService;
     private final ProjectOverviewService projectOverviewService;
+    private final ConversionQuotaService conversionQuotaService;
+    private final FileConversionJobRepository fileConversionJobRepository;
     private final MessageSource messageSource;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
@@ -85,6 +89,8 @@ public class ProjectController {
                              ChaserAgent chaserAgent, BriefPackagerAgent briefPackagerAgent,
                              AgentQueueService agentQueueService, ProjectDeletionService projectDeletionService,
                              ProjectSlugService projectSlugService, ProjectOverviewService projectOverviewService,
+                             ConversionQuotaService conversionQuotaService,
+                             FileConversionJobRepository fileConversionJobRepository,
                              MessageSource messageSource) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
@@ -100,6 +106,8 @@ public class ProjectController {
         this.projectDeletionService = projectDeletionService;
         this.projectSlugService = projectSlugService;
         this.projectOverviewService = projectOverviewService;
+        this.conversionQuotaService = conversionQuotaService;
+        this.fileConversionJobRepository = fileConversionJobRepository;
         this.messageSource = messageSource;
     }
 
@@ -755,6 +763,25 @@ public class ProjectController {
         model.addAttribute("shortUrl", shortUrl);
         model.addAttribute("pendingAiCount", files.stream()
             .filter(f -> "PENDING".equals(f.getAiStatus())).count());
+
+        model.addAttribute("aiConversionQuotaUsed", conversionQuotaService.getUsedThisMonth(user.getId()));
+        model.addAttribute("aiConversionQuotaLimit", conversionQuotaService.getMonthlyLimit(user));
+
+        Map<Long, List<FileConversionJob>> conversionsByFile = new LinkedHashMap<>();
+        for (FileConversionJob job : fileConversionJobRepository.findByProjectIdOrderByCreatedAtDesc(project.getId())) {
+            if (!"DONE".equals(job.getStatus())
+                    || job.getUploadedFile() == null
+                    || job.getUploadedFile().getId() == null) {
+                continue;
+            }
+            List<FileConversionJob> completed = conversionsByFile.computeIfAbsent(
+                job.getUploadedFile().getId(), key -> new java.util.ArrayList<>());
+            if (completed.size() < 3) {
+                completed.add(job);
+            }
+        }
+        model.addAttribute("conversionsByFile", conversionsByFile);
+
         model.addAttribute("agentLogs", agentLogRepository.findByProjectIdOrderByCreatedAtDesc(project.getId()));
         model.addAttribute("user", user);
         return "project-detail";

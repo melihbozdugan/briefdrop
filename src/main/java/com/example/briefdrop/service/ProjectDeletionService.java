@@ -1,7 +1,9 @@
 package com.example.briefdrop.service;
 
+import com.example.briefdrop.entity.FileConversionJob;
 import com.example.briefdrop.entity.Project;
 import com.example.briefdrop.entity.UploadedFile;
+import com.example.briefdrop.repository.FileConversionJobRepository;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.ReminderRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -26,15 +29,18 @@ public class ProjectDeletionService {
     private final ProjectRepository projectRepository;
     private final UploadedFileRepository uploadedFileRepository;
     private final ReminderRepository reminderRepository;
+    private final FileConversionJobRepository fileConversionJobRepository;
     private final StorageService storageService;
 
     public ProjectDeletionService(ProjectRepository projectRepository,
                                   UploadedFileRepository uploadedFileRepository,
                                   ReminderRepository reminderRepository,
+                                  FileConversionJobRepository fileConversionJobRepository,
                                   StorageService storageService) {
         this.projectRepository = projectRepository;
         this.uploadedFileRepository = uploadedFileRepository;
         this.reminderRepository = reminderRepository;
+        this.fileConversionJobRepository = fileConversionJobRepository;
         this.storageService = storageService;
     }
 
@@ -51,14 +57,26 @@ public class ProjectDeletionService {
             return false;
         }
 
-        List<String> storageKeys = uploadedFileRepository.findByProjectId(projectId).stream()
+        List<String> storageKeys = new ArrayList<>();
+        uploadedFileRepository.findByProjectId(projectId).stream()
             .map(UploadedFile::getFilePath)
             .filter(key -> key != null && !key.isBlank())
-            .toList();
+            .forEach(storageKeys::add);
+
+        List<FileConversionJob> conversionJobs = fileConversionJobRepository.findByProjectIdOrderByCreatedAtDesc(projectId);
+        conversionJobs.stream()
+            .map(FileConversionJob::getOutputStorageKey)
+            .filter(key -> key != null && !key.isBlank())
+            .forEach(storageKeys::add);
 
         // Foreign keys without ON DELETE CASCADE must be cleared first.
         reminderRepository.deleteByProjectId(projectId);
         reminderRepository.flush();
+
+        // Remove conversion rows explicitly so this also works on schemas where
+        // Hibernate created the FK without ON DELETE CASCADE.
+        fileConversionJobRepository.deleteByProjectId(projectId);
+        fileConversionJobRepository.flush();
 
         uploadedFileRepository.deleteByProjectId(projectId);
         uploadedFileRepository.flush();

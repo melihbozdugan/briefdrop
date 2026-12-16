@@ -73,6 +73,25 @@ public class R2StorageService implements StorageService {
     }
 
     @Override
+    public String storeBytes(byte[] bytes, String safeFilename) throws IOException {
+        String key = UUID.randomUUID() + "_" + safeFilename;
+        byte[] body = bytes == null ? new byte[0] : bytes;
+        try {
+            s3Client.putObject(
+                PutObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(key)
+                    .contentType("application/octet-stream")
+                    .contentDisposition("attachment")
+                    .build(),
+                RequestBody.fromBytes(body));
+        } catch (S3Exception e) {
+            throw new IOException("Failed to store object in R2: " + key, e);
+        }
+        return key;
+    }
+
+    @Override
     public Resource loadAsResource(String storageKey) throws IOException {
         return new ByteArrayResource(loadBytes(storageKey));
     }

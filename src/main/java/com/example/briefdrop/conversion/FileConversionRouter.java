@@ -2,6 +2,7 @@ package com.example.briefdrop.conversion;
 
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,8 +13,8 @@ import java.util.Set;
 /**
  * Central, extensible registry of supported source -> target conversions.
  *
- * <p>Step 2 registers deterministic image and tabular conversions; later steps
- * can add AI-backed targets to the same map without touching callers.</p>
+ * <p>Deterministic image and tabular conversions run in-memory immediately;
+ * AI-backed targets are queued as asynchronous conversion jobs.</p>
  */
 @Component("conversionRouter")
 public class FileConversionRouter {
@@ -22,25 +23,43 @@ public class FileConversionRouter {
 
     private static Map<String, List<TargetFormatOption>> buildTargets() {
         Map<String, List<TargetFormatOption>> map = new LinkedHashMap<>();
-        map.put("png", List.of(
-            deterministic("jpg"), deterministic("pdf")));
-        map.put("jpg", List.of(
-            deterministic("png"), deterministic("pdf")));
-        map.put("jpeg", List.of(
-            deterministic("png"), deterministic("pdf")));
-        map.put("webp", List.of(
-            deterministic("png"), deterministic("jpg"), deterministic("pdf")));
+        map.put("png", targets(
+            List.of(deterministic("jpg"), deterministic("pdf")),
+            List.of(ai("xlsx"), ai("txt"), ai("svg"))));
+        map.put("jpg", targets(
+            List.of(deterministic("png"), deterministic("pdf")),
+            List.of(ai("xlsx"), ai("txt"), ai("svg"))));
+        map.put("jpeg", targets(
+            List.of(deterministic("png"), deterministic("pdf")),
+            List.of(ai("xlsx"), ai("txt"), ai("svg"))));
+        map.put("webp", targets(
+            List.of(deterministic("png"), deterministic("jpg"), deterministic("pdf")),
+            List.of(ai("xlsx"), ai("txt"), ai("svg"))));
         map.put("csv", List.of(
             deterministic("xlsx"), deterministic("json")));
         map.put("xlsx", List.of(
             deterministic("csv"), deterministic("json")));
         map.put("json", List.of(
             deterministic("csv"), deterministic("xlsx")));
+        map.put("pdf", List.of(
+            ai("xlsx"), ai("docx"), ai("txt"), ai("json")));
         return Map.copyOf(map);
+    }
+
+    private static List<TargetFormatOption> targets(List<TargetFormatOption> deterministic,
+                                                    List<TargetFormatOption> ai) {
+        List<TargetFormatOption> all = new ArrayList<>(deterministic.size() + ai.size());
+        all.addAll(deterministic);
+        all.addAll(ai);
+        return List.copyOf(all);
     }
 
     private static TargetFormatOption deterministic(String target) {
         return new TargetFormatOption(target, target.toUpperCase(Locale.ROOT), ConversionMode.DETERMINISTIC);
+    }
+
+    private static TargetFormatOption ai(String target) {
+        return new TargetFormatOption(target, target.toUpperCase(Locale.ROOT), ConversionMode.AI);
     }
 
     /** All target formats offered for the given source filename. */

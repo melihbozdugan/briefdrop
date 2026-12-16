@@ -60,6 +60,20 @@ public class LocalStorageService implements StorageService {
     }
 
     @Override
+    public String storeBytes(byte[] bytes, String safeFilename) throws IOException {
+        String filename = UUID.randomUUID() + "_" + safeFilename;
+        Path dest = uploadRoot.resolve(filename).normalize();
+
+        if (!dest.toAbsolutePath().normalize().startsWith(uploadRoot)) {
+            throw new IOException("Invalid file path: " + filename);
+        }
+
+        Files.createDirectories(dest.getParent());
+        Files.write(dest, bytes == null ? new byte[0] : bytes);
+        return filename;
+    }
+
+    @Override
     public Resource loadAsResource(String storageKey) throws IOException {
         Path path = resolve(storageKey);
         if (!Files.exists(path) || !Files.isReadable(path)) {

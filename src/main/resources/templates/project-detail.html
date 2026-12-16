@@ -245,7 +245,8 @@
                         <p th:if="${state == 'AWAITING'}" class="text-xs text-slate-400 mt-2"
                            th:text="#{proj.statusAwaiting}">Awaiting</p>
 
-                        <div th:each="uf : ${entries}" class="mt-2">
+                        <div th:each="uf : ${entries}" class="mt-2"
+                             th:with="fileConversions=${conversionsByFile != null ? conversionsByFile[uf.id] : null}">
                             <div th:if="${uf.filePath != null and !#strings.isEmpty(uf.filePath)}"
                                  class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
                                 <p class="text-xs text-slate-700 flex items-center gap-2 min-w-0">
@@ -267,6 +268,18 @@
                                        class="shrink-0 text-xs font-medium text-teal-700 bg-white border border-teal-200 hover:bg-teal-50 rounded-md px-2.5 py-1 transition-colors cursor-pointer"
                                        th:text="#{proj.download}">Download</a>
                                 </div>
+                            </div>
+
+                            <div th:if="${fileConversions != null and !fileConversions.isEmpty()}"
+                                 class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <a th:each="conv : ${fileConversions}"
+                                   th:href="@{/app/projects/{pid}/files/{fid}/conversions/{jid}/download(pid=${project.id}, fid=${uf.id}, jid=${conv.id})}"
+                                   th:title="#{proj.convert.resultTitle}"
+                                   class="inline-flex items-center gap-1.5 max-w-full rounded-md border border-teal-200 bg-teal-50/60 px-2 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer">
+                                    <span th:class="${@fileBadge.badgeClass(conv.outputFilename)}"
+                                          th:text="${@fileBadge.label(conv.outputFilename)}">XLSX</span>
+                                    <span class="truncate" th:text="${conv.outputFilename}">converted.xlsx</span>
+                                </a>
                             </div>
 
                             <div th:if="${uf.textValue != null and !#strings.isEmpty(uf.textValue)}"
@@ -304,8 +317,14 @@
                                  th:id="${'bd-convert-modal-' + uf.id}"
                                  data-bd-convert-modal
                                  th:attr="data-convert-url=@{/app/projects/{pid}/files/{fid}/convert(pid=${project.id}, fid=${uf.id})},
+                                          data-conversions-base=@{/app/projects/{pid}/files/{fid}/conversions(pid=${project.id}, fid=${uf.id})},
                                           data-error-default=#{proj.convert.error},
-                                          data-success=#{proj.convert.success}"
+                                          data-success=#{proj.convert.success},
+                                          data-processing=#{proj.convert.processing},
+                                          data-done=#{proj.convert.done},
+                                          data-failed-label=#{proj.convert.failed},
+                                          data-warnings-label=#{proj.convert.warningsLabel},
+                                          data-verified-label=#{proj.convert.verifiedLabel}"
                                  class="hidden fixed inset-0 z-[80]">
                                 <div data-bd-convert-close class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
                                 <div class="relative z-10 flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
@@ -329,11 +348,13 @@
                                             </button>
                                         </div>
 
-                                        <div class="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 mb-4 min-w-0">
+                                        <div class="flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 mb-1.5 min-w-0">
                                             <span th:class="${@fileBadge.badgeClass(uf.originalFilename)}"
                                                   th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
                                             <span class="text-xs font-medium text-gray-800 truncate min-w-0" th:text="${uf.originalFilename}">filename</span>
                                         </div>
+                                        <p class="text-[11px] text-slate-500 mb-4"
+                                           th:text="${#messages.msg('proj.convert.quota', aiConversionQuotaUsed, aiConversionQuotaLimit)}">AI monthly quota: 0 / 10</p>
 
                                         <p class="block text-xs font-medium text-slate-600 mb-2" th:text="#{proj.convert.target}">Output format</p>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -357,9 +378,26 @@
                                                       rows="3"
                                                       class="bd-input resize-y !text-xs"
                                                       th:placeholder="#{proj.convert.instructionPlaceholder}"></textarea>
+                                            <label class="mt-2 inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+                                                <input type="checkbox" data-bd-convert-handwriting
+                                                       class="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600" />
+                                                <span th:text="#{proj.convert.handwriting}">Contains handwriting</span>
+                                            </label>
                                         </div>
 
                                         <p data-bd-convert-error class="hidden mt-3 text-xs text-red-600 break-words" role="alert"></p>
+
+                                        <div data-bd-convert-status class="hidden mt-3 rounded-lg border border-teal-200 bg-teal-50/60 px-3 py-2">
+                                            <p data-bd-convert-status-text class="text-xs font-medium text-teal-800"></p>
+                                            <p data-bd-convert-status-detail class="hidden mt-1 text-xs text-teal-900"></p>
+                                            <a data-bd-convert-download href="#"
+                                               class="hidden mt-2 inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer">
+                                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5m-5 5V4"/>
+                                                </svg>
+                                                <span th:text="#{proj.convert.download}">Download result</span>
+                                            </a>
+                                        </div>
 
                                         <input type="hidden" data-bd-csrf-input
                                                th:attr="data-name=${_csrf.parameterName},value=${_csrf.token}" />
@@ -753,6 +791,13 @@
                 return;
             }
 
+            function clearPoll(modal) {
+                if (modal._bdPollTimer) {
+                    window.clearTimeout(modal._bdPollTimer);
+                    modal._bdPollTimer = null;
+                }
+            }
+
             function setBusy(modal, busy) {
                 var submit = modal.querySelector('[data-bd-convert-submit]');
                 modal.querySelectorAll('[data-bd-convert-target]').forEach(function (button) {
@@ -776,7 +821,28 @@
                 errorEl.classList.remove('hidden');
             }
 
+            function showStatus(modal, text) {
+                var box = modal.querySelector('[data-bd-convert-status]');
+                var textEl = modal.querySelector('[data-bd-convert-status-text]');
+                var detailEl = modal.querySelector('[data-bd-convert-status-detail]');
+                var downloadEl = modal.querySelector('[data-bd-convert-download]');
+                if (!box || !textEl) {
+                    return;
+                }
+                box.classList.remove('hidden');
+                textEl.textContent = text || '';
+                if (detailEl) {
+                    detailEl.textContent = '';
+                    detailEl.classList.add('hidden');
+                }
+                if (downloadEl) {
+                    downloadEl.classList.add('hidden');
+                    downloadEl.setAttribute('href', '#');
+                }
+            }
+
             function resetModal(modal) {
+                clearPoll(modal);
                 modal.dataset.selectedTarget = '';
                 modal.dataset.selectedMode = '';
                 modal.querySelectorAll('[data-bd-convert-target]').forEach(function (button) {
@@ -791,10 +857,18 @@
                 if (instruction) {
                     instruction.value = '';
                 }
+                var handwriting = modal.querySelector('[data-bd-convert-handwriting]');
+                if (handwriting) {
+                    handwriting.checked = false;
+                }
                 var errorEl = modal.querySelector('[data-bd-convert-error]');
                 if (errorEl) {
                     errorEl.textContent = '';
                     errorEl.classList.add('hidden');
+                }
+                var statusBox = modal.querySelector('[data-bd-convert-status]');
+                if (statusBox) {
+                    statusBox.classList.add('hidden');
                 }
                 var submit = modal.querySelector('[data-bd-convert-submit]');
                 if (submit) {
@@ -823,6 +897,110 @@
                 if (firstTarget) {
                     firstTarget.focus();
                 }
+            }
+
+            function triggerDownload(modal, url, defaultFilename) {
+                var downloadEl = modal.querySelector('[data-bd-convert-download]');
+                if (downloadEl) {
+                    downloadEl.setAttribute('href', url);
+                }
+                fetch(url, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/octet-stream' }
+                }).then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('download failed');
+                    }
+                    var filename = response.headers.get('X-Converted-Filename') || defaultFilename || 'converted';
+                    return response.blob().then(function (blob) {
+                        var objectUrl = URL.createObjectURL(blob);
+                        var link = document.createElement('a');
+                        link.href = objectUrl;
+                        link.download = filename;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1500);
+                    });
+                }).catch(function () {
+                    if (downloadEl) {
+                        downloadEl.classList.remove('hidden');
+                    }
+                });
+            }
+
+            function pollConversion(modal, jobId, defaultError) {
+                var base = modal.getAttribute('data-conversions-base') || '';
+                var statusUrl = base + '/' + encodeURIComponent(jobId);
+                var processingLabel = modal.getAttribute('data-processing') || 'Processing...';
+                var doneLabel = modal.getAttribute('data-done') || 'Completed';
+
+                function poll() {
+                    modal._bdPollTimer = null;
+                    if (modal.classList.contains('hidden')) {
+                        return;
+                    }
+                    fetch(statusUrl, {
+                        credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json' }
+                    }).then(function (response) {
+                        if (!response.ok) {
+                            return response.json().catch(function () { return {}; }).then(function (data) {
+                                throw new Error((data && data.error) ? data.error : defaultError);
+                            });
+                        }
+                        return response.json();
+                    }).then(function (data) {
+                        if (!data || !data.status) {
+                            throw new Error(defaultError);
+                        }
+                        if (data.status === 'PENDING' || data.status === 'RUNNING') {
+                            showStatus(modal, processingLabel);
+                            modal._bdPollTimer = window.setTimeout(poll, 2000);
+                            return;
+                        }
+                        if (data.status === 'DONE') {
+                            setBusy(modal, false);
+                            showStatus(modal, doneLabel);
+                            var detailEl = modal.querySelector('[data-bd-convert-status-detail]');
+                            if (detailEl) {
+                                var parts = [];
+                                var warnings = Array.isArray(data.warnings) ? data.warnings : [];
+                                if (typeof data.verifiedCellCount === 'number' && data.verifiedCellCount > 0) {
+                                    parts.push((modal.getAttribute('data-verified-label') || 'Verified cells') + ': ' + data.verifiedCellCount);
+                                }
+                                if (warnings.length > 0) {
+                                    parts.push((modal.getAttribute('data-warnings-label') || 'Warnings') + ': ' + warnings.length);
+                                    warnings.slice(0, 3).forEach(function (w) {
+                                        var line = (w.cell ? w.cell + ' \u2014 ' : '') + (w.message || '');
+                                        if (line.trim()) {
+                                            parts.push('\u2022 ' + line);
+                                        }
+                                    });
+                                    if (warnings.length > 3) {
+                                        parts.push('\u2026');
+                                    }
+                                }
+                                if (parts.length) {
+                                    detailEl.textContent = parts.join('\n');
+                                    detailEl.classList.remove('hidden');
+                                }
+                            }
+                            var downloadUrl = data.downloadUrl || (statusUrl + '/download');
+                            triggerDownload(modal, downloadUrl, data.outputFilename || 'converted');
+                            return;
+                        }
+                        // FAILED
+                        setBusy(modal, false);
+                        showError(modal, data.error || defaultError);
+                    }).catch(function (error) {
+                        setBusy(modal, false);
+                        showError(modal, (error && error.message) ? error.message : defaultError);
+                    });
+                }
+
+                showStatus(modal, processingLabel);
+                modal._bdPollTimer = window.setTimeout(poll, 500);
             }
 
             document.querySelectorAll('[data-bd-convert-open]').forEach(function (trigger) {
@@ -870,10 +1048,15 @@
                     if (!targetFormat) {
                         return;
                     }
+                    clearPoll(modal);
                     var errorEl = modal.querySelector('[data-bd-convert-error]');
                     if (errorEl) {
                         errorEl.textContent = '';
                         errorEl.classList.add('hidden');
+                    }
+                    var statusBox = modal.querySelector('[data-bd-convert-status]');
+                    if (statusBox) {
+                        statusBox.classList.add('hidden');
                     }
 
                     var csrf = modal.querySelector('[data-bd-csrf-input]');
@@ -887,11 +1070,16 @@
                         if (instruction && instruction.value.trim()) {
                             body.append('customInstruction', instruction.value.trim());
                         }
+                        var handwriting = modal.querySelector('[data-bd-convert-handwriting]');
+                        if (handwriting && handwriting.checked) {
+                            body.append('handwritingHint', 'true');
+                        }
                     }
 
                     setBusy(modal, true);
                     var defaultError = modal.getAttribute('data-error-default') || 'Conversion failed.';
-                    fetch(modal.getAttribute('data-convert-url'), {
+                    var convertUrl = modal.getAttribute('data-convert-url');
+                    fetch(convertUrl, {
                         method: 'POST',
                         credentials: 'same-origin',
                         headers: {
@@ -900,6 +1088,14 @@
                         },
                         body: body.toString()
                     }).then(function (response) {
+                        if (response.status === 202) {
+                            return response.json().then(function (data) {
+                                if (!data || !data.jobId) {
+                                    throw new Error(defaultError);
+                                }
+                                pollConversion(modal, data.jobId, defaultError);
+                            });
+                        }
                         if (!response.ok) {
                             return response.json().catch(function () { return {}; }).then(function (data) {
                                 throw new Error((data && data.error) ? data.error : defaultError);
