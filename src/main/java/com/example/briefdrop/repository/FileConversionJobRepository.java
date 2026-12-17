@@ -19,6 +19,8 @@ public interface FileConversionJobRepository extends JpaRepository<FileConversio
 
     List<FileConversionJob> findByStatus(String status);
 
+    List<FileConversionJob> findByStatusAndUpdatedAtBefore(String status, LocalDateTime cutoff);
+
     List<FileConversionJob> findByProjectIdOrderByCreatedAtDesc(Long projectId);
 
     List<FileConversionJob> findByProjectIdAndUploadedFileIdOrderByCreatedAtDesc(

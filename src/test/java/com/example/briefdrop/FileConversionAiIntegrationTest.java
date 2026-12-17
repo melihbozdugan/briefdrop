@@ -79,6 +79,8 @@ class FileConversionAiIntegrationTest {
     @Autowired
     private FileConversionJobRepository jobRepository;
     @Autowired
+    private com.example.briefdrop.repository.NotificationRepository notificationRepository;
+    @Autowired
     private StorageService storageService;
     @Autowired
     private ProjectDeletionService projectDeletionService;
@@ -99,6 +101,7 @@ class FileConversionAiIntegrationTest {
 
     @BeforeEach
     void seedData() {
+        notificationRepository.deleteAll();
         jobRepository.deleteAll();
         uploadedFileRepository.deleteAll();
         projectRepository.deleteAll();
@@ -133,6 +136,7 @@ class FileConversionAiIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        notificationRepository.deleteAll();
         jobRepository.deleteAll();
         uploadedFileRepository.deleteAll();
         projectRepository.deleteAll();

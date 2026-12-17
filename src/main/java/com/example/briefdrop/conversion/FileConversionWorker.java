@@ -3,6 +3,7 @@ package com.example.briefdrop.conversion;
 import com.example.briefdrop.entity.FileConversionJob;
 import com.example.briefdrop.entity.UploadedFile;
 import com.example.briefdrop.repository.FileConversionJobRepository;
+import com.example.briefdrop.service.NotificationService;
 import com.example.briefdrop.service.StorageService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.MessageSource;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -41,6 +43,8 @@ public class FileConversionWorker {
     private final AiConversionClient aiConversionClient;
     private final AiOutputBuilder outputBuilder;
     private final ObjectMapper objectMapper;
+    private final NotificationService notificationService;
+    private final MessageSource messageSource;
     private final int maxPdfPages;
     private final int minPdfTextLength;
     private final ExecutorService executor;
@@ -50,6 +54,8 @@ public class FileConversionWorker {
                                 AiConversionClient aiConversionClient,
                                 AiOutputBuilder outputBuilder,
                                 ObjectMapper objectMapper,
+                                NotificationService notificationService,
+                                MessageSource messageSource,
                                 @Value("${briefdrop.ai.conversion.max-pdf-pages:5}") int maxPdfPages,
                                 @Value("${briefdrop.ai.conversion.min-pdf-text-length:50}") int minPdfTextLength,
                                 @Value("${briefdrop.ai.concurrency:2}") int aiConcurrency) {
@@ -58,6 +64,8 @@ public class FileConversionWorker {
         this.aiConversionClient = aiConversionClient;
         this.outputBuilder = outputBuilder;
         this.objectMapper = objectMapper;
+        this.notificationService = notificationService;
+        this.messageSource = messageSource;
         this.maxPdfPages = Math.max(1, maxPdfPages);
         this.minPdfTextLength = Math.max(0, minPdfTextLength);
         this.executor = Executors.newFixedThreadPool(Math.max(1, aiConcurrency));
@@ -65,6 +73,7 @@ public class FileConversionWorker {
 
     @Scheduled(fixedDelayString = "${briefdrop.ai.conversion.poll-ms:3000}")
     public void processPendingJobs() {
+        recoverStaleRunningJobs();
         List<FileConversionJob> jobs = jobRepository
             .findTop10ByStatusAndNextRunAtLessThanEqualOrderByNextRunAtAsc("PENDING", LocalDateTime.now());
 
@@ -75,6 +84,47 @@ public class FileConversionWorker {
                 executor.submit(() -> executeJob(jobId));
             }
         }
+    }
+
+    /**
+     * Called after a conversion request commits so the new job starts
+     * immediately instead of waiting for the next scheduled poll.
+     */
+    public void triggerNow() {
+        processPendingJobs();
+    }
+
+    /**
+     * A RUNNING job whose row has not changed for four minutes is treated as
+     * orphaned (crash, deploy or a hung upstream request) and re-queued while
+     * retries remain, otherwise marked FAILED so quota/UI never stick forever.
+     */
+    private void recoverStaleRunningJobs() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(4);
+        List<FileConversionJob> stale = jobRepository.findByStatusAndUpdatedAtBefore("RUNNING", cutoff);
+        if (stale.isEmpty()) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (FileConversionJob job : stale) {
+            boolean failed = false;
+            if (job.getAttempts() < job.getMaxAttempts()) {
+                job.setStatus("PENDING");
+                job.setNextRunAt(now);
+            } else {
+                job.setStatus("FAILED");
+                job.setCompletedAt(now);
+                if (job.getErrorMessage() == null || job.getErrorMessage().isBlank()) {
+                    job.setErrorMessage("The conversion timed out before it could finish.");
+                }
+                failed = true;
+            }
+            jobRepository.save(job);
+            if (failed) {
+                notifyTerminal(job);
+            }
+        }
+        log.warn("Recovered {} stale RUNNING file conversion job(s)", stale.size());
     }
 
     /**
@@ -173,7 +223,9 @@ public class FileConversionWorker {
             job.setStatus("DONE");
             job.setErrorMessage(null);
             job.setCompletedAt(LocalDateTime.now());
-            saveIfPresent(job);
+            if (saveIfPresent(job)) {
+                notifyTerminal(job);
+            }
         } catch (Exception e) {
             log.error("File conversion job {} failed", job.getId(), e);
             if (!jobRepository.existsById(job.getId())) {
@@ -194,7 +246,9 @@ public class FileConversionWorker {
                 jobRepository.save(job);
             } else {
                 job.setStatus("FAILED");
+                job.setCompletedAt(LocalDateTime.now());
                 jobRepository.save(job);
+                notifyTerminal(job);
             }
         }
     }
@@ -202,13 +256,69 @@ public class FileConversionWorker {
     private void failJob(FileConversionJob job, String message) {
         job.setStatus("FAILED");
         job.setErrorMessage(message);
-        saveIfPresent(job);
+        job.setCompletedAt(LocalDateTime.now());
+        if (saveIfPresent(job)) {
+            notifyTerminal(job);
+        }
     }
 
-    private void saveIfPresent(FileConversionJob job) {
+    private boolean saveIfPresent(FileConversionJob job) {
         if (job.getId() != null && jobRepository.existsById(job.getId())) {
             jobRepository.save(job);
+            return true;
         }
+        return false;
+    }
+
+    private void notifyTerminal(FileConversionJob job) {
+        if (job == null || job.getUser() == null) {
+            return;
+        }
+        boolean done = "DONE".equals(job.getStatus());
+        String target = job.getTargetFormat() == null || job.getTargetFormat().isBlank()
+            ? "" : job.getTargetFormat().trim().toUpperCase(Locale.ROOT);
+        Long projectId = job.getProject() != null ? job.getProject().getId() : null;
+        String link = projectId != null ? "/app/projects/" + projectId + "#conversions" : "/app/projects";
+        Locale locale = notificationLocale(job);
+        String source = (job.getSourceFilename() == null || job.getSourceFilename().isBlank())
+            ? messageSource.getMessage("notification.conversion.sourceFallback", null, "Your file", locale)
+            : job.getSourceFilename();
+        try {
+            if (done) {
+                String title = messageSource.getMessage(
+                    "notification.conversionDone.title", null, "File conversion ready", locale);
+                String message = messageSource.getMessage(
+                    "notification.conversionDone.message", new Object[]{source, target},
+                    source + " was converted to " + target + " and is ready to download.", locale);
+                notificationService.notify(
+                    job.getUser(), job.getProject(), "CONVERSION_DONE", title, message, link);
+            } else {
+                String reason = job.getErrorMessage() == null || job.getErrorMessage().isBlank()
+                    ? null : truncate(job.getErrorMessage(), 240);
+                String title = messageSource.getMessage(
+                    "notification.conversionFailed.title", null, "File conversion failed", locale);
+                String message = reason == null
+                    ? messageSource.getMessage("notification.conversionFailed.message",
+                        new Object[]{source, target},
+                        source + " could not be converted to " + target + ".", locale)
+                    : messageSource.getMessage("notification.conversionFailed.withReason",
+                        new Object[]{source, target, reason},
+                        source + " could not be converted to " + target + ". " + reason, locale);
+                notificationService.notify(
+                    job.getUser(), job.getProject(), "CONVERSION_FAILED", title, message, link);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not create conversion notification for job {}: {}",
+                job.getId(), e.getClass().getSimpleName());
+        }
+    }
+
+    private Locale notificationLocale(FileConversionJob job) {
+        String preferred = job.getUser() != null ? job.getUser().getPreferredLanguage() : null;
+        if ("tr".equalsIgnoreCase(preferred)) {
+            return Locale.forLanguageTag("tr");
+        }
+        return Locale.ENGLISH;
     }
 
     private String writeWarnings(List<ConversionWarning> warnings) {

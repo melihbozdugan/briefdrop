@@ -221,6 +221,83 @@
         }
         .bd-convert-target:disabled { opacity: 0.6; cursor: not-allowed; }
 
+        /* Reusable file-type picker */
+        .bd-ftp-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.2rem;
+            padding: 0.15rem 0.25rem;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.5rem;
+            background-color: #FFFFFF;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+        }
+        .bd-ftp-chip:hover { border-color: #99F6E4; background-color: #F0FDFA; }
+        .bd-ftp-chip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        .bd-ftp-chip.is-selected {
+            border-color: #0F766E;
+            background-color: #F0FDFA;
+            box-shadow: inset 0 0 0 1px #0F766E;
+        }
+        .bd-ftp-chip .bd-ftp-check {
+            width: 0.75rem;
+            height: 0.75rem;
+            color: #0F766E;
+            opacity: 0;
+            transition: opacity 120ms ease;
+        }
+        .bd-ftp-chip.is-selected .bd-ftp-check { opacity: 1; }
+        .bd-ftp-preset {
+            display: inline-flex;
+            align-items: center;
+            border: 1px solid #E2E8F0;
+            border-radius: 9999px;
+            background-color: #FFFFFF;
+            color: #475569;
+            padding: 0.25rem 0.55rem;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.35;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+        }
+        .bd-ftp-preset:hover { border-color: #CBD5E1; background-color: #F8FAFC; }
+        .bd-ftp-preset:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        .bd-ftp-preset.is-selected {
+            border-color: #0F766E;
+            background-color: #F0FDFA;
+            color: #0F766E;
+            font-weight: 600;
+        }
+        .bd-ftp-custom-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            border: 1px solid #E2E8F0;
+            border-radius: 9999px;
+            background-color: #F8FAFC;
+            color: #475569;
+            padding: 0.125rem 0.375rem 0.125rem 0.25rem;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .bd-ftp-custom-chip button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1rem;
+            height: 1rem;
+            border-radius: 9999px;
+            color: #64748B;
+            cursor: pointer;
+        }
+        .bd-ftp-custom-chip button:hover { background-color: #E2E8F0; color: #0F172A; }
+
         /* Toast notifications (right-bottom on desktop, bottom-center on mobile) */
         .bd-toast-wrap {
             position: fixed;
@@ -278,6 +355,27 @@
         .bd-toast--success .bd-toast-dot { background-color: #059669; }
         .bd-toast--info .bd-toast-dot { background-color: #0284C7; }
         .bd-toast--error .bd-toast-dot { background-color: #DC2626; }
+        .bd-toast-action {
+            margin-left: auto;
+            flex-shrink: 0;
+            align-self: center;
+            border: 1px solid #99F6E4;
+            border-radius: 0.375rem;
+            background-color: #F0FDFA;
+            color: #0F766E;
+            padding: 0.125rem 0.5rem;
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .bd-toast-action:hover { background-color: #CCFBF1; }
+        html.dark .bd-toast-action {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: rgba(16, 185, 129, 0.4);
+            color: #6EE7B7;
+        }
 
         /* App shell navigation */
         .bd-sidebar-link {
@@ -659,6 +757,32 @@
             border-color: #10B981;
             box-shadow: inset 0 0 0 1px #10B981;
         }
+        html.dark .bd-ftp-chip,
+        html.dark .bd-ftp-preset {
+            background-color: #0F172A;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        html.dark .bd-ftp-chip:hover,
+        html.dark .bd-ftp-preset:hover {
+            background-color: #1E293B;
+            border-color: #14B8A6;
+        }
+        html.dark .bd-ftp-chip.is-selected,
+        html.dark .bd-ftp-preset.is-selected {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: #10B981;
+            color: #6EE7B7;
+            box-shadow: inset 0 0 0 1px #10B981;
+        }
+        html.dark .bd-ftp-chip .bd-ftp-check { color: #34D399; }
+        html.dark .bd-ftp-custom-chip {
+            background-color: #1E293B;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        html.dark .bd-ftp-custom-chip button { color: #94A3B8; }
+        html.dark .bd-ftp-custom-chip button:hover { background-color: #334155; color: #F1F5F9; }
 
         /* Soft tinted boxes: never leave a bright near-white block in dark mode */
         html.dark .bg-emerald-50,
@@ -951,7 +1075,7 @@
             return wrap;
         }
 
-        window.bdToast = function (message, type) {
+        window.bdToast = function (message, type, options) {
             if (!message) {
                 return;
             }
@@ -973,6 +1097,18 @@
 
             toast.appendChild(dot);
             toast.appendChild(text);
+
+            var hasAction = !!(options && options.linkUrl);
+            if (hasAction) {
+                var action = document.createElement('a');
+                action.className = 'bd-toast-action';
+                action.href = options.linkUrl;
+                action.textContent = options.linkLabel || 'Download';
+                if (options.downloadFilename) {
+                    action.setAttribute('download', options.downloadFilename);
+                }
+                toast.appendChild(action);
+            }
             wrap.appendChild(toast);
 
             window.requestAnimationFrame(function () {
@@ -987,7 +1123,7 @@
                         wrap.parentNode.removeChild(wrap);
                     }
                 }, 260);
-            }, 3000);
+            }, hasAction ? 7000 : 3000);
         };
     })();
 </script>

@@ -1,6 +1,7 @@
 package com.example.briefdrop.controller;
 
 import com.example.briefdrop.config.CsrfSessionHelper;
+import com.example.briefdrop.config.SmartLocaleResolver;
 import com.example.briefdrop.entity.Subscription;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.PlanRepository;
@@ -80,6 +81,9 @@ public class AuthController {
         );
         user.setPhone(form.phone);
         user.setCompany(form.company);
+        String preferredLanguage = SmartLocaleResolver.normalizeLanguage(
+            LocaleContextHolder.getLocale().getLanguage());
+        user.setPreferredLanguage(preferredLanguage != null ? preferredLanguage : "en");
         userRepository.save(user);
 
         planRepository.findByName("FREE").ifPresent(plan -> {

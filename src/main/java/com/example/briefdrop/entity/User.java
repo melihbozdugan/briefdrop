@@ -29,6 +29,9 @@ public class User {
     @Column(length = 200)
     private String company;
 
+    @Column(name = "preferred_language", length = 10)
+    private String preferredLanguage;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -68,6 +71,8 @@ public class User {
     public void setPhone(String phone) { this.phone = phone; }
     public String getCompany() { return company; }
     public void setCompany(String company) { this.company = company; }
+    public String getPreferredLanguage() { return preferredLanguage; }
+    public void setPreferredLanguage(String preferredLanguage) { this.preferredLanguage = preferredLanguage; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

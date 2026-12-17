@@ -95,16 +95,15 @@
                             </div>
                         </div>
 
-                        <div class="file-options grid grid-cols-1 sm:grid-cols-2 gap-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
-                            <div>
+                        <div class="file-options space-y-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
+                            <div class="max-w-xs">
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.maxFileSize}">Max File Size (MB)</label>
                                 <input type="number" name="fieldMaxSize" th:value="${field.maxFileSizeMb}" min="1" max="500"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
-                            <div>
+                            <div class="min-w-0">
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.allowedTypes}">Allowed File Types</label>
-                                <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}" th:placeholder="#{tpl.allowedTypesPlaceholder}" placeholder=".png,.jpg,.pdf,.zip"
-                                       class="bd-input !py-2.5 !text-sm">
+                                <div th:replace="~{fragments/file-type-picker :: picker(${field.allowedFileTypes})}"></div>
                             </div>
                         </div>
 
@@ -148,6 +147,7 @@
             var typeSelect = row.querySelector('select[name="fieldType"]');
             toggleFileOptions(typeSelect);
             container.appendChild(row);
+            if (window.bdFileTypePicker) { window.bdFileTypePicker.reset(row); }
         }
 
         function toggleFileOptions(sel) {
@@ -215,5 +215,6 @@
             if (saveTemplate) { toggleSaveTemplate(saveTemplate); }
         })();
     </script>
+    <script th:replace="~{fragments/file-type-picker :: script}"></script>
 </body>
 </html>

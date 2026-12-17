@@ -36,8 +36,10 @@ public class EvrenConversionClient implements AiConversionClient {
 
     private static final Logger log = LoggerFactory.getLogger(EvrenConversionClient.class);
     private static final int OCR_PDF_DPI = 150;
+    private static final int MIN_USABLE_PDF_TEXT_LENGTH = 50;
 
-    private final RestClient restClient;
+    private final RestClient ocrRestClient;
+    private final RestClient chatRestClient;
     private final ObjectMapper objectMapper;
     private final String baseUrl;
     private final String apiKey;
@@ -57,8 +59,9 @@ public class EvrenConversionClient implements AiConversionClient {
             @Value("${briefdrop.ai.conversion.ocr-path:/ocr}") String ocrPath,
             @Value("${briefdrop.ai.conversion.fallback-ocr-model:gemma-4-31b}") String fallbackOcrModel,
             @Value("${briefdrop.ai.conversion.max-pdf-pages:5}") int maxPdfPages,
-            @Value("${briefdrop.ai.conversion.connect-timeout-seconds:15}") int connectTimeoutSeconds,
-            @Value("${briefdrop.ai.conversion.read-timeout-seconds:120}") int readTimeoutSeconds,
+            @Value("${briefdrop.ai.conversion.connect-timeout-seconds:10}") int connectTimeoutSeconds,
+            @Value("${briefdrop.ai.conversion.ocr-read-timeout-seconds:45}") int ocrReadTimeoutSeconds,
+            @Value("${briefdrop.ai.conversion.structuring-read-timeout-seconds:60}") int structuringReadTimeoutSeconds,
             ObjectMapper objectMapper) {
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.apiKey = apiKey;
@@ -71,15 +74,22 @@ public class EvrenConversionClient implements AiConversionClient {
         this.maxPdfPages = Math.max(1, maxPdfPages);
         this.objectMapper = objectMapper;
 
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(Duration.ofSeconds(Math.max(1, connectTimeoutSeconds)));
-        requestFactory.setReadTimeout(Duration.ofSeconds(Math.max(1, readTimeoutSeconds)));
-        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+        int connectSeconds = Math.max(1, connectTimeoutSeconds);
+        SimpleClientHttpRequestFactory ocrRequestFactory = new SimpleClientHttpRequestFactory();
+        ocrRequestFactory.setConnectTimeout(Duration.ofSeconds(connectSeconds));
+        ocrRequestFactory.setReadTimeout(Duration.ofSeconds(Math.max(1, ocrReadTimeoutSeconds)));
+        this.ocrRestClient = RestClient.builder().requestFactory(ocrRequestFactory).build();
+
+        SimpleClientHttpRequestFactory chatRequestFactory = new SimpleClientHttpRequestFactory();
+        chatRequestFactory.setConnectTimeout(Duration.ofSeconds(connectSeconds));
+        chatRequestFactory.setReadTimeout(Duration.ofSeconds(Math.max(1, structuringReadTimeoutSeconds)));
+        this.chatRestClient = RestClient.builder().requestFactory(chatRequestFactory).build();
     }
 
     @Override
     public AiConversionResponse convert(AiConversionRequest request) {
         requireCredentials();
+        long totalStart = System.nanoTime();
         String filename = request.sourceFilename() == null ? "file" : request.sourceFilename();
         String target = request.targetFormat() == null ? "" : request.targetFormat().toLowerCase(Locale.ROOT);
         String extension = extensionOf(filename);
@@ -87,12 +97,40 @@ public class EvrenConversionClient implements AiConversionClient {
         boolean isImage = List.of("png", "jpg", "jpeg", "webp").contains(extension);
 
         String sourceText = request.sourceText() == null ? "" : request.sourceText().trim();
-        if (sourceText.isEmpty() && request.inputBytes() != null && request.inputBytes().length > 0) {
-            if (isPdf) {
-                sourceText = ocrPdf(request.inputBytes());
-            } else if (isImage) {
-                sourceText = ocrImage(request.inputBytes(), mimeTypeFor(extension));
+        boolean hasBytes = request.inputBytes() != null && request.inputBytes().length > 0;
+        List<String> fallbackReasons = new ArrayList<>();
+        long ocrMs = 0L;
+        String sourcePath = "none";
+
+        // Fast path: a digital PDF with enough local text and no handwriting hint
+        // skips OCR completely. Handwriting hints and scanned/short PDFs are OCR'd
+        // so the structuring model receives the actual visible content.
+        boolean needsOcr = false;
+        if (isPdf) {
+            if (request.handwritingHint() || sourceText.length() < MIN_USABLE_PDF_TEXT_LENGTH) {
+                sourceText = "";
+                needsOcr = true;
+            } else {
+                sourcePath = "digital-pdf-text";
             }
+        } else if (isImage) {
+            if (request.handwritingHint() || sourceText.isEmpty()) {
+                sourceText = "";
+                needsOcr = true;
+            }
+        } else if (!sourceText.isEmpty()) {
+            sourcePath = "provided-text";
+        }
+
+        if (needsOcr && hasBytes) {
+            long ocrStart = System.nanoTime();
+            if (isPdf) {
+                sourceText = ocrPdf(request.inputBytes(), fallbackReasons);
+            } else if (isImage) {
+                sourceText = ocrImage(request.inputBytes(), mimeTypeFor(extension), fallbackReasons);
+            }
+            ocrMs = elapsedMillis(ocrStart);
+            sourcePath = sourceText.isBlank() ? "ocr-empty" : "ocr";
         }
 
         List<Map<String, Object>> messages = new ArrayList<>();
@@ -100,15 +138,27 @@ public class EvrenConversionClient implements AiConversionClient {
         String userText = buildUserPrompt(filename, target, sourceText,
             request.customInstruction(), request.handwritingHint());
 
-        if (sourceText.isEmpty() && isImage && request.inputBytes() != null && request.inputBytes().length > 0) {
+        long structuringStart = System.nanoTime();
+        String raw;
+        if (sourceText.isBlank() && isImage && hasBytes) {
+            fallbackReasons.add("vision-direct");
             messages.add(messageWithImage(userText, mimeTypeFor(extension), request.inputBytes()));
-            String raw = chat(visionModel, messages);
-            return parseEnvelope(raw);
+            raw = chat(visionModel, messages);
+        } else {
+            messages.add(message("user", userText));
+            raw = chat(model, messages);
         }
+        long structuringMs = elapsedMillis(structuringStart);
+        AiConversionResponse response = parseEnvelope(raw);
 
-        messages.add(message("user", userText));
-        String raw = chat(model, messages);
-        return parseEnvelope(raw);
+        log.info("AI conversion completed format={}->{} sourcePath={} ocrMs={} structuringMs={} totalMs={} fallbacks={}",
+            extension, target, sourcePath, ocrMs, structuringMs, elapsedMillis(totalStart),
+            fallbackReasons.isEmpty() ? "none" : String.join(",", fallbackReasons));
+        return response;
+    }
+
+    private long elapsedMillis(long startNanos) {
+        return Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
     }
 
     private String conversionSystemPrompt() {
@@ -139,11 +189,11 @@ public class EvrenConversionClient implements AiConversionClient {
         return sb.toString();
     }
 
-    private String ocrPdf(byte[] pdfBytes) {
+    private String ocrPdf(byte[] pdfBytes, List<String> fallbackReasons) {
         StringBuilder combined = new StringBuilder();
         try {
             for (byte[] png : PdfSupport.renderPages(pdfBytes, maxPdfPages, OCR_PDF_DPI)) {
-                String pageText = ocrImage(png, "image/png");
+                String pageText = ocrImage(png, "image/png", fallbackReasons);
                 if (!pageText.isBlank()) {
                     if (combined.length() > 0) {
                         combined.append("\n\n");
@@ -152,25 +202,35 @@ public class EvrenConversionClient implements AiConversionClient {
                 }
             }
         } catch (IOException e) {
-            log.warn("PDF could not be rendered for OCR: {}", e.getMessage());
+            fallbackReasons.add("pdf-render-failed");
+            log.warn("PDF could not be rendered for OCR: {}", e.getClass().getSimpleName());
         }
         return combined.toString();
     }
 
-    private String ocrImage(byte[] imageBytes, String mimeType) {
+    private String ocrImage(byte[] imageBytes, String mimeType, List<String> fallbackReasons) {
         String dataUrl = "data:" + mimeType + ";base64," + Base64.getEncoder().encodeToString(imageBytes);
         try {
             String text = requestOcrEndpoint(dataUrl);
             if (text != null && !text.isBlank()) {
                 return text.trim();
             }
+            fallbackReasons.add("ocr-endpoint-empty");
         } catch (Exception e) {
-            log.warn("dots-ocr /ocr endpoint failed, falling back to {}: {}", fallbackOcrModel, e.getMessage());
+            fallbackReasons.add("ocr-endpoint-failed");
+            log.warn("dots-ocr /ocr endpoint failed, falling back to {}: {}",
+                fallbackOcrModel, e.getClass().getSimpleName());
         }
         try {
-            return requestOcrChatFallback(dataUrl).trim();
+            String fallbackText = requestOcrChatFallback(dataUrl);
+            if (fallbackText != null && !fallbackText.isBlank()) {
+                return fallbackText.trim();
+            }
+            fallbackReasons.add("ocr-fallback-empty");
+            return "";
         } catch (Exception e) {
-            log.warn("{} OCR fallback failed: {}", fallbackOcrModel, e.getMessage());
+            fallbackReasons.add("ocr-fallback-failed");
+            log.warn("{} OCR fallback failed: {}", fallbackOcrModel, e.getClass().getSimpleName());
             return "";
         }
     }
@@ -181,7 +241,7 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("model", ocrModel);
         payload.put("image", dataUrl);
 
-        String response = restClient.post()
+        String response = ocrRestClient.post()
             .uri(baseUrl + ocrPath)
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
             .contentType(MediaType.APPLICATION_JSON)
@@ -209,7 +269,7 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("messages", List.of(user));
         payload.put("temperature", 0);
 
-        String response = restClient.post()
+        String response = ocrRestClient.post()
             .uri(baseUrl + "/chat/completions")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
             .contentType(MediaType.APPLICATION_JSON)
@@ -225,7 +285,7 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("messages", messages);
         payload.put("temperature", 0);
 
-        String response = restClient.post()
+        String response = chatRestClient.post()
             .uri(baseUrl + "/chat/completions")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
             .contentType(MediaType.APPLICATION_JSON)

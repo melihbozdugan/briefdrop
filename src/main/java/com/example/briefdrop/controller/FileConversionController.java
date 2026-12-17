@@ -8,6 +8,7 @@ import com.example.briefdrop.conversion.ConversionWarning;
 import com.example.briefdrop.conversion.ConvertedFileResult;
 import com.example.briefdrop.conversion.DeterministicConversionService;
 import com.example.briefdrop.conversion.FileConversionRouter;
+import com.example.briefdrop.conversion.FileConversionWorker;
 import com.example.briefdrop.conversion.TargetFormatOption;
 import com.example.briefdrop.entity.FileConversionJob;
 import com.example.briefdrop.entity.Project;
@@ -30,6 +31,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,6 +67,7 @@ public class FileConversionController {
     private final FileConversionRouter conversionRouter;
     private final DeterministicConversionService conversionService;
     private final ConversionQuotaService quotaService;
+    private final FileConversionWorker conversionWorker;
     private final ObjectMapper objectMapper;
     private final int maxPdfPages;
 
@@ -75,6 +79,7 @@ public class FileConversionController {
                                     FileConversionRouter conversionRouter,
                                     DeterministicConversionService conversionService,
                                     ConversionQuotaService quotaService,
+                                    FileConversionWorker conversionWorker,
                                     ObjectMapper objectMapper,
                                     @Value("${briefdrop.ai.conversion.max-pdf-pages:5}") int maxPdfPages) {
         this.projectRepository = projectRepository;
@@ -85,6 +90,7 @@ public class FileConversionController {
         this.conversionRouter = conversionRouter;
         this.conversionService = conversionService;
         this.quotaService = quotaService;
+        this.conversionWorker = conversionWorker;
         this.objectMapper = objectMapper;
         this.maxPdfPages = Math.max(1, maxPdfPages);
     }
@@ -187,8 +193,20 @@ public class FileConversionController {
         }
 
         try {
+            boolean transactionActive = TransactionSynchronizationManager.isSynchronizationActive();
             FileConversionJob job = quotaService.enqueue(
                 user, project, file, sourceFilename, targetFormat, customInstruction, handwritingHint);
+            if (transactionActive) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        conversionWorker.triggerNow();
+                    }
+                });
+            } else {
+                // quotaService.enqueue committed its own transaction before returning.
+                conversionWorker.triggerNow();
+            }
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("jobId", job.getId());
             body.put("id", job.getId());

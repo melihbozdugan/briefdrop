@@ -68,7 +68,7 @@
                             </div>
                         </div>
 
-                        <div class="file-options grid grid-cols-1 sm:grid-cols-3 gap-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
+                        <div class="file-options grid grid-cols-1 sm:grid-cols-2 gap-4" th:style="${field.fieldType != 'FILE' ? 'display:none' : ''}">
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.maxFiles}">Max Files</label>
                                 <input type="number" name="fieldMaxCount" th:value="${field.maxCount}" min="1" max="50"
@@ -79,11 +79,9 @@
                                 <input type="number" name="fieldMaxSize" th:value="${field.maxFileSizeMb}" min="1" max="500"
                                        class="bd-input !py-2.5 !text-sm">
                             </div>
-                            <div>
+                            <div class="sm:col-span-2 min-w-0">
                                 <label class="block text-xs font-medium text-gray-600 mb-1" th:text="#{tpl.allowedTypes}">Allowed Types</label>
-                                <input type="text" name="fieldFileTypes" th:value="${field.allowedFileTypes}"
-                                       th:placeholder="#{tpl.allowedTypesPlaceholder}"
-                                       class="bd-input !py-2.5 !text-sm">
+                                <div th:replace="~{fragments/file-type-picker :: picker(${field.allowedFileTypes})}"></div>
                             </div>
                         </div>
 
@@ -106,6 +104,7 @@
             var row = document.querySelector('.field-row').cloneNode(true);
             row.querySelectorAll('input').forEach(function(i) { i.value = ''; });
             row.querySelectorAll('select').forEach(function(s) { s.selectedIndex = 0; });
+            if (window.bdFileTypePicker) { window.bdFileTypePicker.reset(row); }
             document.getElementById('fields-container').appendChild(row);
         }
         function toggleFileOptions(sel) {
@@ -113,5 +112,6 @@
             opts.style.display = sel.value === 'FILE' ? '' : 'none';
         }
     </script>
+    <script th:replace="~{fragments/file-type-picker :: script}"></script>
 </body>
 </html>

@@ -322,6 +322,7 @@
                                           data-quota-limit=${aiConversionQuotaLimit},
                                           data-error-default=#{proj.convert.error},
                                           data-success=#{proj.convert.success},
+                                          data-submitted=#{proj.convert.submitted},
                                           data-processing=#{proj.convert.processing},
                                           data-done=#{proj.convert.done},
                                           data-failed-label=#{proj.convert.failed},
@@ -479,6 +480,86 @@
                     <p class="text-sm text-gray-700 mt-1 leading-relaxed" th:text="${log.summary}">summary</p>
                 </li>
             </ol>
+        </div>
+
+        <div th:if="${project.aiEnabled}" id="conversions" data-bd-conversions-root
+             th:attr="data-bd-conversions-url=@{/app/projects/{id}/conversions(id=${project.id})},
+                      data-label-pending=#{proj.convert.statusPending},
+                      data-label-running=#{proj.convert.statusRunning},
+                      data-label-done=#{proj.convert.statusDone},
+                      data-label-failed=#{proj.convert.statusFailed},
+                      data-label-download=#{proj.convert.download},
+                      data-label-error=#{proj.convert.errorLabel},
+                      data-label-verified=#{proj.convert.verifiedLabel},
+                      data-label-warnings=#{proj.convert.warningsLabel},
+                      data-toast-done=#{proj.convert.toastDone},
+                      data-toast-failed=#{proj.convert.toastFailed}"
+             class="bd-app-card p-5 mt-6 scroll-mt-6">
+            <div class="flex items-start gap-2 mb-4">
+                <svg class="w-4 h-4 text-teal-700 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <div class="min-w-0">
+                    <h2 class="text-sm font-semibold text-gray-900" th:text="#{proj.convert.panelTitle}">File conversions</h2>
+                    <p class="text-xs text-slate-500 mt-0.5 leading-relaxed" th:text="#{proj.convert.panelHint}">AI conversions keep running in the background.</p>
+                </div>
+            </div>
+
+            <div data-bd-conversions-list class="space-y-2">
+                <p data-bd-conversions-empty
+                   class="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-center text-sm text-slate-500"
+                   th:classappend="${projectConversions != null and !projectConversions.isEmpty()} ? 'hidden' : ''"
+                   th:text="#{proj.convert.panelEmpty}">No file conversions yet.</p>
+
+                <div th:each="job : ${projectConversions}"
+                     th:with="convWarnings=${conversionWarningsById != null ? conversionWarningsById[job.id] : null}"
+                     data-bd-conversion-item
+                     th:attr="data-job-id=${job.id},data-status=${job.status}"
+                     class="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 min-w-0">
+                            <span th:class="${@fileBadge.badgeClass(job.sourceFilename)}"
+                                  th:text="${@fileBadge.label(job.sourceFilename)}">PDF</span>
+                            <span class="truncate text-xs font-medium text-gray-800 max-w-[10rem] sm:max-w-[16rem]"
+                                  th:text="${job.sourceFilename}">source.pdf</span>
+                        </span>
+                        <span class="text-slate-400" aria-hidden="true">&rarr;</span>
+                        <span th:class="${@fileBadge.badgeClass('file.' + job.targetFormat)}"
+                              th:text="${@fileBadge.label('file.' + job.targetFormat)}">XLSX</span>
+                        <span class="bd-badge ml-auto"
+                              th:classappend="${job.status == 'DONE' ? 'bd-badge-approved' : (job.status == 'FAILED' ? 'bd-badge-warning' : 'bd-badge-pending')}"
+                              th:text="${job.status == 'DONE' ? #messages.msg('proj.convert.statusDone') : (job.status == 'FAILED' ? #messages.msg('proj.convert.statusFailed') : (job.status == 'RUNNING' ? #messages.msg('proj.convert.statusRunning') : #messages.msg('proj.convert.statusPending')))}">Ready</span>
+                    </div>
+
+                    <div th:if="${job.status == 'DONE'}" class="mt-2 flex flex-wrap items-center gap-2">
+                        <p class="text-[11px] text-slate-500">
+                            <span th:if="${job.verifiedCellCount > 0}"
+                                  th:text="${#messages.msg('proj.convert.verifiedShort', job.verifiedCellCount)}">0 verified cells</span>
+                            <span th:if="${job.verifiedCellCount > 0 and convWarnings != null and !convWarnings.isEmpty()}"> &middot; </span>
+                            <span th:if="${convWarnings != null and !convWarnings.isEmpty()}"
+                                  th:text="${#messages.msg('proj.convert.warningsShort', convWarnings.size())}">0 notes</span>
+                        </p>
+                        <a th:if="${job.outputFilename != null and job.outputFilename != ''}"
+                           th:href="@{/app/projects/{pid}/files/{fid}/conversions/{jid}/download(pid=${project.id}, fid=${job.uploadedFile.id}, jid=${job.id})}"
+                           class="ml-auto inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50/60 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5m-5 5V4"/>
+                            </svg>
+                            <span class="truncate max-w-[12rem]" th:text="${job.outputFilename}">result.xlsx</span>
+                        </a>
+                    </div>
+
+                    <ul th:if="${job.status == 'DONE' and convWarnings != null and !convWarnings.isEmpty()}"
+                        class="mt-1.5 space-y-0.5 text-[11px] text-amber-800">
+                        <li th:each="w : ${convWarnings}"
+                            th:text="${(w.cell != null and !w.cell.isEmpty() ? w.cell + ' - ' : '') + w.message}">warning</li>
+                    </ul>
+
+                    <p th:if="${job.status == 'FAILED' and job.errorMessage != null and !job.errorMessage.isBlank()}"
+                       class="mt-1.5 text-[11px] text-red-600 break-words"
+                       th:text="#{proj.convert.errorLabel} + ': ' + ${job.errorMessage}">Error</p>
+                </div>
+            </div>
         </div>
 
     </main>
@@ -1133,7 +1214,14 @@
                                     throw new Error(defaultError);
                                 }
                                 updateQuota(data);
-                                pollConversion(modal, data.jobId, defaultError);
+                                var submittedMessage = modal.getAttribute('data-submitted') || '';
+                                closeModal(modal);
+                                if (typeof window.bdToast === 'function' && submittedMessage) {
+                                    window.bdToast(submittedMessage, 'info');
+                                }
+                                if (typeof window.bdConversionsRefresh === 'function') {
+                                    window.bdConversionsRefresh();
+                                }
                             });
                         }
                         if (!response.ok) {
@@ -1175,6 +1263,258 @@
                     }
                 });
             });
+        })();
+    </script>
+
+    <script>
+        (function () {
+            var root = document.querySelector('[data-bd-conversions-root]');
+            if (!root) {
+                window.bdConversionsRefresh = function () { };
+                return;
+            }
+
+            var url = root.getAttribute('data-bd-conversions-url');
+            var list = root.querySelector('[data-bd-conversions-list]');
+            var empty = root.querySelector('[data-bd-conversions-empty]');
+            var timer = null;
+            var loading = false;
+            var statuses = {};
+
+            var BADGE_COLORS = {
+                pdf: 'red', xls: 'green', xlsx: 'green', csv: 'green',
+                doc: 'blue', docx: 'blue',
+                png: 'purple', jpg: 'purple', jpeg: 'purple', webp: 'purple',
+                svg: 'indigo',
+                mp3: 'orange', wav: 'orange', m4a: 'orange',
+                mp4: 'pink', mov: 'pink',
+                zip: 'amber', rar: 'amber'
+            };
+
+            function label(key, fallback) {
+                return root.getAttribute('data-label-' + key) || fallback;
+            }
+
+            function extensionOf(value) {
+                if (!value) { return ''; }
+                var name = String(value).trim();
+                var slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+                if (slash >= 0) { name = name.substring(slash + 1); }
+                var dot = name.lastIndexOf('.');
+                if (dot >= 0 && dot < name.length - 1) {
+                    return name.substring(dot + 1).toLowerCase();
+                }
+                return name.toLowerCase();
+            }
+
+            function badgeName(value) {
+                var ext = extensionOf(value);
+                return ext ? ext.toUpperCase() : 'FILE';
+            }
+
+            function badgeClass(value) {
+                var ext = extensionOf(value);
+                var color = BADGE_COLORS[ext] || 'slate';
+                return 'bd-file-badge bd-file-badge-' + color;
+            }
+
+            function make(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) { node.className = className; }
+                if (text !== undefined && text !== null) { node.textContent = String(text); }
+                return node;
+            }
+
+            function format(template, value) {
+                return String(template || '').replace('{0}', value == null ? '' : String(value));
+            }
+
+            function isActive(status) {
+                return status === 'PENDING' || status === 'RUNNING';
+            }
+
+            function updateQuota(data) {
+                if (!data || typeof data.quotaUsed !== 'number' || typeof data.quotaLimit !== 'number') {
+                    return;
+                }
+                var used = String(data.quotaUsed);
+                var limit = String(data.quotaLimit);
+                document.querySelectorAll('[data-bd-convert-modal]').forEach(function (modal) {
+                    modal.dataset.quotaUsed = used;
+                    modal.dataset.quotaLimit = limit;
+                });
+                document.querySelectorAll('[data-bd-convert-quota]').forEach(function (element) {
+                    element.setAttribute('data-quota-used', used);
+                    element.setAttribute('data-quota-limit', limit);
+                    var pattern = element.getAttribute('data-quota-pattern') || '';
+                    if (pattern) {
+                        element.textContent = pattern.replace('{0}', used).replace('{1}', limit);
+                    }
+                });
+            }
+
+            function notifyDone(job) {
+                if (typeof window.bdToast !== 'function') { return; }
+                var source = job.sourceFilename || 'file';
+                var message = format(root.getAttribute('data-toast-done'), source);
+                window.bdToast(message, 'success', job.downloadUrl ? {
+                    linkUrl: job.downloadUrl,
+                    linkLabel: label('download', 'Download'),
+                    downloadFilename: job.outputFilename || ''
+                } : null);
+            }
+
+            function notifyFailed(job) {
+                if (typeof window.bdToast !== 'function') { return; }
+                var source = job.sourceFilename || 'file';
+                window.bdToast(format(root.getAttribute('data-toast-failed'), source), 'error');
+            }
+
+            function renderJob(job) {
+                var item = make('div', 'rounded-lg border border-slate-200 bg-white px-3 py-2.5');
+                item.setAttribute('data-bd-conversion-item', '');
+                item.setAttribute('data-job-id', job.jobId != null ? job.jobId : job.id);
+                item.setAttribute('data-status', job.status || '');
+
+                var row = make('div', 'flex flex-wrap items-center gap-2');
+                var sourceWrap = make('span', 'inline-flex items-center gap-1.5 min-w-0');
+                sourceWrap.appendChild(make('span', badgeClass(job.sourceFilename), badgeName(job.sourceFilename)));
+                sourceWrap.appendChild(make('span', 'truncate text-xs font-medium text-gray-800 max-w-[10rem] sm:max-w-[16rem]',
+                    job.sourceFilename || ''));
+                row.appendChild(sourceWrap);
+                row.appendChild(make('span', 'text-slate-400', '\u2192'));
+                row.appendChild(make('span', badgeClass(job.targetFormat), badgeName(job.targetFormat)));
+
+                var statusClass = job.status === 'DONE' ? 'bd-badge-approved'
+                    : (job.status === 'FAILED' ? 'bd-badge-warning' : 'bd-badge-pending');
+                var statusText = job.status === 'DONE' ? label('done', 'Ready')
+                    : (job.status === 'FAILED' ? label('failed', 'Failed')
+                        : (job.status === 'RUNNING' ? label('running', 'Converting') : label('pending', 'Queued')));
+                row.appendChild(make('span', 'bd-badge ml-auto ' + statusClass, statusText));
+                item.appendChild(row);
+
+                var warnings = Array.isArray(job.warnings) ? job.warnings : [];
+                if (job.status === 'DONE') {
+                    var doneRow = make('div', 'mt-2 flex flex-wrap items-center gap-2');
+                    var meta = make('p', 'text-[11px] text-slate-500');
+                    var metaParts = [];
+                    if (typeof job.verifiedCellCount === 'number' && job.verifiedCellCount > 0) {
+                        metaParts.push(format(label('verified', '{0} verified cells'), job.verifiedCellCount));
+                    }
+                    if (warnings.length > 0) {
+                        metaParts.push(format(label('warnings', '{0} notes'), warnings.length));
+                    }
+                    meta.textContent = metaParts.join(' \u00b7 ');
+                    doneRow.appendChild(meta);
+
+                    if (job.downloadUrl && job.outputFilename) {
+                        var link = make('a', 'ml-auto inline-flex items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50/60 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer');
+                        link.setAttribute('href', job.downloadUrl);
+                        link.textContent = job.outputFilename;
+                        doneRow.appendChild(link);
+                    }
+                    item.appendChild(doneRow);
+
+                    if (warnings.length > 0) {
+                        var listEl = make('ul', 'mt-1.5 space-y-0.5 text-[11px] text-amber-800');
+                        warnings.slice(0, 3).forEach(function (warning) {
+                            var line = (warning && warning.cell ? warning.cell + ' - ' : '') + (warning && warning.message ? warning.message : '');
+                            listEl.appendChild(make('li', '', line));
+                        });
+                        if (warnings.length > 3) {
+                            listEl.appendChild(make('li', '', '\u2026'));
+                        }
+                        item.appendChild(listEl);
+                    }
+                } else if (job.status === 'FAILED' && (job.errorMessage || job.error)) {
+                    var errorText = label('error', 'Error') + ': ' + (job.errorMessage || job.error);
+                    item.appendChild(make('p', 'mt-1.5 text-[11px] text-red-600 break-words', errorText));
+                }
+
+                return item;
+            }
+
+            function render(jobs) {
+                Array.prototype.slice.call(list.querySelectorAll('[data-bd-conversion-item]')).forEach(function (node) {
+                    node.remove();
+                });
+                (jobs || []).forEach(function (job) {
+                    list.appendChild(renderJob(job));
+                });
+                if (empty) {
+                    empty.classList.toggle('hidden', !!(jobs && jobs.length));
+                }
+            }
+
+            function schedule() {
+                if (timer) {
+                    window.clearTimeout(timer);
+                    timer = null;
+                }
+                var active = Object.keys(statuses).some(function (id) { return isActive(statuses[id]); });
+                if (active) {
+                    timer = window.setTimeout(refresh, 3000);
+                }
+            }
+
+            function refresh() {
+                timer = null;
+                if (loading || !url) {
+                    return;
+                }
+                loading = true;
+                fetch(url, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).then(function (data) {
+                    loading = false;
+                    if (!data) {
+                        schedule();
+                        return;
+                    }
+                    updateQuota(data);
+                    var jobs = Array.isArray(data.jobs) ? data.jobs
+                        : (Array.isArray(data.conversions) ? data.conversions : []);
+                    var nextStatuses = {};
+                    jobs.forEach(function (job) {
+                        var id = String(job.jobId != null ? job.jobId : job.id);
+                        var previous = statuses[id];
+                        if (previous && isActive(previous) && job.status === 'DONE') {
+                            notifyDone(job);
+                        } else if (previous && isActive(previous) && job.status === 'FAILED') {
+                            notifyFailed(job);
+                        }
+                        nextStatuses[id] = job.status;
+                    });
+                    statuses = nextStatuses;
+                    render(jobs);
+                    schedule();
+                }).catch(function () {
+                    loading = false;
+                    schedule();
+                });
+            }
+
+            Array.prototype.slice.call(root.querySelectorAll('[data-bd-conversion-item]')).forEach(function (node) {
+                var id = node.getAttribute('data-job-id');
+                if (id) {
+                    statuses[id] = node.getAttribute('data-status') || '';
+                }
+            });
+
+            // A freshly enqueued job is not yet in the DOM status map; mark the
+            // panel active for one poll cycle by seeding a transient PENDING entry.
+            window.bdConversionsRefresh = function () {
+                schedule();
+                refresh();
+            };
+
+            var initialActive = !!root.querySelector('[data-bd-conversion-item][data-status="PENDING"], [data-bd-conversion-item][data-status="RUNNING"]');
+            if (initialActive) {
+                timer = window.setTimeout(refresh, 3000);
+            }
         })();
     </script>
 

@@ -113,7 +113,7 @@
                                th:placeholder="#{proj.fields.descriptionPlaceholder}" />
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 min-w-0">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 min-w-0">
                         <div class="min-w-0">
                             <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.required}">Requirement</label>
                             <select name="fieldRequired" class="bd-input !py-2.5 !text-sm">
@@ -127,13 +127,11 @@
                                    class="bd-input !py-2.5 !text-sm"
                                    th:value="${field.maxFileSizeMb}" />
                         </div>
-                        <div class="min-w-0 file-options">
-                            <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.allowedTypes}">Allowed file types</label>
-                            <input type="text" name="fieldFileTypes" maxlength="300"
-                                   class="bd-input !py-2.5 !text-sm"
-                                   th:value="${field.allowedFileTypes}"
-                                   th:placeholder="#{proj.fields.allowedTypesPlaceholder}" />
-                        </div>
+                    </div>
+
+                    <div class="mb-4 min-w-0 file-options">
+                        <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.allowedTypes}">Allowed file types</label>
+                        <div th:replace="~{fragments/file-type-picker :: picker(${field.allowedFileTypes})}"></div>
                     </div>
 
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -217,7 +215,7 @@
                            th:placeholder="#{proj.fields.descriptionPlaceholder}" />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 min-w-0">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4 min-w-0">
                     <div class="min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.required}">Requirement</label>
                         <select name="fieldRequired" class="bd-input !py-2.5 !text-sm">
@@ -230,12 +228,11 @@
                         <input type="number" name="fieldMaxSize" min="1" max="500" value="10"
                                class="bd-input !py-2.5 !text-sm" />
                     </div>
-                    <div class="min-w-0 file-options">
-                        <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.allowedTypes}">Allowed file types</label>
-                        <input type="text" name="fieldFileTypes" maxlength="300"
-                               class="bd-input !py-2.5 !text-sm"
-                               th:placeholder="#{proj.fields.allowedTypesPlaceholder}" />
-                    </div>
+                </div>
+
+                <div class="mb-4 min-w-0 file-options">
+                    <label class="block text-xs font-medium text-slate-600 mb-1" th:text="#{proj.fields.allowedTypes}">Allowed file types</label>
+                    <div th:replace="~{fragments/file-type-picker :: picker('')}"></div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -323,6 +320,7 @@
                         refreshNumbers();
                     });
                 });
+                if (window.bdFileTypePicker) { window.bdFileTypePicker.init(row); }
                 toggleFileOptions(row);
             }
 
@@ -357,5 +355,6 @@
             refreshNumbers();
         })();
     </script>
+    <script th:replace="~{fragments/file-type-picker :: script}"></script>
 </body>
 </html>

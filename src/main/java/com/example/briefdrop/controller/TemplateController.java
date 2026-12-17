@@ -6,6 +6,7 @@ import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.TemplateRepository;
 import com.example.briefdrop.repository.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
@@ -69,9 +70,10 @@ public class TemplateController {
                          @RequestParam(required = false) String[] fieldPlaceholder,
                          @RequestParam(required = false) String[] fieldMaxCount,
                          @RequestParam(required = false) String[] fieldMaxSize,
-                         @RequestParam(required = false) String[] fieldFileTypes,
+                         HttpServletRequest request,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        String[] fieldFileTypes = request.getParameterValues("fieldFileTypes");
         Template template = new Template();
         template.setUser(user);
         template.setName(name);
@@ -127,9 +129,10 @@ public class TemplateController {
                          @RequestParam(required = false) String[] fieldPlaceholder,
                          @RequestParam(required = false) String[] fieldMaxCount,
                          @RequestParam(required = false) String[] fieldMaxSize,
-                         @RequestParam(required = false) String[] fieldFileTypes,
+                         HttpServletRequest request,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        String[] fieldFileTypes = request.getParameterValues("fieldFileTypes");
         Template template = templateRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
 

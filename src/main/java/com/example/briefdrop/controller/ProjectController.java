@@ -1,6 +1,7 @@
 package com.example.briefdrop.controller;
 
 import com.example.briefdrop.conversion.ConversionQuotaService;
+import com.example.briefdrop.conversion.ConversionWarning;
 import com.example.briefdrop.entity.FileConversionJob;
 import com.example.briefdrop.entity.Plan;
 import com.example.briefdrop.entity.Project;
@@ -19,6 +20,8 @@ import com.example.briefdrop.service.ProjectSlugService;
 import com.example.briefdrop.service.ProjectOverviewService;
 import com.example.briefdrop.service.StorageService;
 import com.example.briefdrop.service.VerifierAgent;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.InputStreamResource;
@@ -52,6 +55,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Controller
@@ -81,6 +85,7 @@ public class ProjectController {
     private final ConversionQuotaService conversionQuotaService;
     private final FileConversionJobRepository fileConversionJobRepository;
     private final MessageSource messageSource;
+    private final ObjectMapper objectMapper;
 
     public ProjectController(ProjectRepository projectRepository, TemplateRepository templateRepository,
                              UserRepository userRepository, LimitService limitService,
@@ -91,7 +96,8 @@ public class ProjectController {
                              ProjectSlugService projectSlugService, ProjectOverviewService projectOverviewService,
                              ConversionQuotaService conversionQuotaService,
                              FileConversionJobRepository fileConversionJobRepository,
-                             MessageSource messageSource) {
+                             MessageSource messageSource,
+                             ObjectMapper objectMapper) {
         this.projectRepository = projectRepository;
         this.templateRepository = templateRepository;
         this.userRepository = userRepository;
@@ -109,6 +115,7 @@ public class ProjectController {
         this.conversionQuotaService = conversionQuotaService;
         this.fileConversionJobRepository = fileConversionJobRepository;
         this.messageSource = messageSource;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping
@@ -202,13 +209,14 @@ public class ProjectController {
                          @RequestParam(required = false) String[] fieldDesc,
                          @RequestParam(required = false) String[] fieldPlaceholder,
                          @RequestParam(required = false) String[] fieldMaxSize,
-                         @RequestParam(required = false) String[] fieldFileTypes,
                          @RequestParam(required = false) String[] fieldRequired,
                          @RequestParam(defaultValue = "false") boolean saveAsTemplate,
                          @RequestParam(required = false) String customTemplateName,
+                         HttpServletRequest request,
                          Model model,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        String[] fieldFileTypes = request.getParameterValues("fieldFileTypes");
         // Lock the owner row so two concurrent create requests cannot both pass
         // the plan-limit check and over-book the quota.
         user = userRepository.findByIdForUpdate(user.getId()).orElseThrow();
@@ -470,11 +478,12 @@ public class ProjectController {
                              @RequestParam(required = false) String[] fieldDesc,
                              @RequestParam(required = false) String[] fieldRequired,
                              @RequestParam(required = false) String[] fieldMaxSize,
-                             @RequestParam(required = false) String[] fieldFileTypes,
                              @RequestParam(defaultValue = "false") boolean setup,
                              @AuthenticationPrincipal UserDetails principal,
+                             HttpServletRequest request,
                              RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        String[] fieldFileTypes = request.getParameterValues("fieldFileTypes");
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
@@ -768,7 +777,9 @@ public class ProjectController {
         model.addAttribute("aiConversionQuotaLimit", conversionQuotaService.getMonthlyLimit(user));
 
         Map<Long, List<FileConversionJob>> conversionsByFile = new LinkedHashMap<>();
-        for (FileConversionJob job : fileConversionJobRepository.findByProjectIdOrderByCreatedAtDesc(project.getId())) {
+        List<FileConversionJob> allProjectConversions =
+            fileConversionJobRepository.findByProjectIdOrderByCreatedAtDesc(project.getId());
+        for (FileConversionJob job : allProjectConversions) {
             if (!"DONE".equals(job.getStatus())
                     || job.getUploadedFile() == null
                     || job.getUploadedFile().getId() == null) {
@@ -781,10 +792,32 @@ public class ProjectController {
             }
         }
         model.addAttribute("conversionsByFile", conversionsByFile);
+        List<FileConversionJob> projectConversions = allProjectConversions.size() > 20
+            ? new java.util.ArrayList<>(allProjectConversions.subList(0, 20))
+            : allProjectConversions;
+        model.addAttribute("projectConversions", projectConversions);
+        Map<Long, List<ConversionWarning>> conversionWarningsById = new LinkedHashMap<>();
+        for (FileConversionJob job : projectConversions) {
+            conversionWarningsById.put(job.getId(), parseConversionWarnings(job.getWarningsJson()));
+        }
+        model.addAttribute("conversionWarningsById", conversionWarningsById);
 
         model.addAttribute("agentLogs", agentLogRepository.findByProjectIdOrderByCreatedAtDesc(project.getId()));
         model.addAttribute("user", user);
         return "project-detail";
+    }
+
+    private List<ConversionWarning> parseConversionWarnings(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<ConversionWarning> warnings = objectMapper.readValue(
+                json, new TypeReference<List<ConversionWarning>>() { });
+            return warnings == null ? List.of() : warnings;
+        } catch (IOException e) {
+            return List.of();
+        }
     }
 
     /** Absolute {@code /p/{slug}} URL for the share popover and the preview button. */
