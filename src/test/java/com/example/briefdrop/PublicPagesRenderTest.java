@@ -92,14 +92,18 @@ class PublicPagesRenderTest {
                 .andExpect(content().string(not(containsString("rel=\"canonical\""))))
                 .andExpect(content().string(not(containsString("admin@briefdrop.co"))))
                 .andExpect(content().string(not(containsString("admin123"))))
-                .andExpect(content().string(not(containsString("Demo login"))));
+                .andExpect(content().string(not(containsString("Demo login"))))
+                .andExpect(content().string(containsString("_csrf")))
+                .andExpect(content().string(containsString("</html>")));
     }
 
     @Test
     void registerPageRenders() throws Exception {
         mockMvc.perform(get("/register"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("content=\"noindex, nofollow\"")));
+                .andExpect(content().string(containsString("content=\"noindex, nofollow\"")))
+                .andExpect(content().string(containsString("_csrf")))
+                .andExpect(content().string(containsString("</html>")));
     }
 
     @Test

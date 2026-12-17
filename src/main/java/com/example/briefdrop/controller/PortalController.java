@@ -1,5 +1,6 @@
 package com.example.briefdrop.controller;
 
+import com.example.briefdrop.config.CsrfSessionHelper;
 import com.example.briefdrop.entity.*;
 import com.example.briefdrop.repository.ProjectRepository;
 import com.example.briefdrop.repository.UploadedFileRepository;
@@ -78,9 +79,10 @@ public class PortalController {
     }
 
     @GetMapping("/portal/{token}")
-    public String portal(@PathVariable String token, Model model, HttpServletResponse response) {
+    public String portal(@PathVariable String token, Model model,
+                         HttpServletRequest request, HttpServletResponse response) {
         return projectRepository.findByMagicToken(token)
-            .map(project -> renderPortal(project, "/portal/" + token, model))
+            .map(project -> renderPortal(project, "/portal/" + token, model, request))
             .orElseGet(() -> invalidPortal(response));
     }
 
@@ -90,9 +92,10 @@ public class PortalController {
      * legacy magic-token URL, including language switching and AI verification.
      */
     @GetMapping("/p/{slug}")
-    public String shortPortal(@PathVariable String slug, Model model, HttpServletResponse response) {
+    public String shortPortal(@PathVariable String slug, Model model,
+                              HttpServletRequest request, HttpServletResponse response) {
         return projectRepository.findBySlug(slug)
-            .map(project -> renderPortal(project, "/p/" + slug, model))
+            .map(project -> renderPortal(project, "/p/" + slug, model, request))
             .orElseGet(() -> invalidPortal(response));
     }
 
@@ -106,7 +109,9 @@ public class PortalController {
         return "portal-invalid";
     }
 
-    private String renderPortal(Project project, String portalPath, Model model) {
+    private String renderPortal(Project project, String portalPath, Model model, HttpServletRequest request) {
+        // Only valid portals render a POST form; invalid links must not create sessions.
+        CsrfSessionHelper.ensureSessionAndCsrf(request);
         List<UploadedFile> existing = uploadedFileRepository.findByProjectId(project.getId());
         Map<Long, UploadedFile> existingMap = new LinkedHashMap<>();
         for (UploadedFile uf : existing) {

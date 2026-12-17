@@ -1,10 +1,12 @@
 package com.example.briefdrop.controller;
 
+import com.example.briefdrop.config.CsrfSessionHelper;
 import com.example.briefdrop.entity.Subscription;
 import com.example.briefdrop.entity.User;
 import com.example.briefdrop.repository.PlanRepository;
 import com.example.briefdrop.repository.SubscriptionRepository;
 import com.example.briefdrop.repository.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -42,12 +44,14 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String loginPage() {
+    public String loginPage(HttpServletRequest request) {
+        CsrfSessionHelper.ensureSessionAndCsrf(request);
         return "login";
     }
 
     @GetMapping("/register")
-    public String registerPage(Model model) {
+    public String registerPage(Model model, HttpServletRequest request) {
+        CsrfSessionHelper.ensureSessionAndCsrf(request);
         model.addAttribute("form", new RegisterForm());
         return "register";
     }

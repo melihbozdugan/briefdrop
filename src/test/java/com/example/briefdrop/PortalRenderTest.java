@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -92,6 +93,8 @@ class PortalRenderTest {
                 .andExpect(content().string(containsString("Choose File")))
                 .andExpect(content().string(containsString("No file chosen")))
                 .andExpect(content().string(containsString("data-bd-mobile-lang")))
+                .andExpect(content().string(containsString("_csrf")))
+                .andExpect(content().string(containsString("</html>")))
                 .andExpect(content().string(not(containsString("/app/billing"))))
                 .andExpect(content().string(not(containsString("Ã"))))
                 .andExpect(content().string(not(containsString("â€"))));
@@ -158,5 +161,13 @@ class PortalRenderTest {
                 .andExpect(status().isNotFound())
                 .andExpect(content().string(containsString("Link Expired or Invalid")))
                 .andExpect(content().string(not(containsString("Whitelabel Error Page"))));
+    }
+
+    @Test
+    void unknownShortPortalSlugDoesNotEmitSessionCookie() throws Exception {
+        mockMvc.perform(get("/p/does-not-exist"))
+                .andExpect(status().isNotFound())
+                .andExpect(result -> assertFalse(result.getResponse().containsHeader("Set-Cookie"),
+                        "Invalid portal links must not create a session or emit Set-Cookie"));
     }
 }
