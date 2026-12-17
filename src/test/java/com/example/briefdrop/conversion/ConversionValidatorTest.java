@@ -111,6 +111,52 @@ class ConversionValidatorTest {
     }
 
     @Test
+    void digitalPdfDateAndReferenceCodesDoNotProduceFalsePositives() {
+        ConversionTable table = new ConversionTable(
+            List.of("Ürün / Hizmet", "Tutar (TL)"),
+            List.of(
+                List.of("Web Tasarım", "12.500,00"),
+                List.of("Toplam", "12.500,00")));
+
+        String source = "QA INVOICE / FATURA\n"
+            + "Fatura No: QA-2026-001\n"
+            + "Tarih: 17.12.2026\n"
+            + "Teslim: 17/12/2026\n"
+            + "Vade: 2026-12-17\n"
+            + "Referans: INV-2026-04\n"
+            + "Web Tasarım 12.500,00 TL\n"
+            + "Toplam 12.500,00 TL";
+
+        ValidationResult result = validator.validateTable(table, source, true, List.of());
+
+        assertTrue(result.warnings().isEmpty(),
+            "Dates and reference codes must not produce false positives: " + result.warnings());
+    }
+
+    @Test
+    void digitalPdfRealAmountMismatchStillProducesWarning() {
+        ConversionTable table = new ConversionTable(
+            List.of("Ürün / Hizmet", "Tutar (TL)"),
+            List.of(
+                List.of("Web Tasarım", "12.900,00"),
+                List.of("Toplam", "12.900,00")));
+
+        String source = "Fatura No: QA-2026-001\n"
+            + "Tarih: 17.12.2026\n"
+            + "Web Tasarım 12.500,00 TL\n"
+            + "Toplam 12.500,00 TL";
+
+        ValidationResult result = validator.validateTable(table, source, true, List.of());
+
+        assertTrue(result.warnings().stream()
+                .anyMatch(w -> w.message().contains("12.500,00")),
+            "Expected a warning for the mismatched source amount 12.500,00, got " + result.warnings());
+        assertTrue(result.warnings().stream()
+                .noneMatch(w -> w.message().contains("-2026") || w.message().contains("17.12.2026")),
+            "Date/reference fragments must stay filtered: " + result.warnings());
+    }
+
+    @Test
     void verifiedCellCountIgnoresBlankCells() {
         ConversionTable table = new ConversionTable(
             List.of("A", "B"),

@@ -37,9 +37,11 @@ import java.io.StringReader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -524,6 +526,8 @@ public class DeterministicConversionService {
             boldFont.setBold(true);
             headerStyle.setFont(boldFont);
 
+            Map<String, CellStyle> numericStyles = new LinkedHashMap<>();
+
             Row headerRow = sheet.createRow(0);
             int[] maxLengths = new int[table.headers().size()];
             for (int c = 0; c < table.headers().size(); c++) {
@@ -540,7 +544,17 @@ public class DeterministicConversionService {
                 for (int c = 0; c < table.headers().size(); c++) {
                     String value = c < values.size() ? values.get(c) : "";
                     Cell cell = row.createCell(c);
-                    cell.setCellValue(value == null ? "" : value);
+                    NumericValueParser.ParsedNumber number = NumericValueParser.parse(value);
+                    if (number != null) {
+                        cell.setCellValue(number.value().doubleValue());
+                        cell.setCellStyle(numericStyles.computeIfAbsent(number.format(), format -> {
+                            CellStyle style = workbook.createCellStyle();
+                            style.setDataFormat(workbook.createDataFormat().getFormat(format));
+                            return style;
+                        }));
+                    } else {
+                        cell.setCellValue(value == null ? "" : value);
+                    }
                     if (value != null && c < maxLengths.length) {
                         maxLengths[c] = Math.max(maxLengths[c], value.length());
                     }

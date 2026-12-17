@@ -26,6 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
@@ -89,6 +90,8 @@ class FileConversionAiIntegrationTest {
     private DataSource dataSource;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Value("${briefdrop.ai.conversion.max-pdf-pages:5}")
+    private int maxPdfPages;
 
     private User owner;
     private Project project;
@@ -228,6 +231,8 @@ class FileConversionAiIntegrationTest {
             .andExpect(status().isAccepted())
             .andExpect(jsonPath("$.jobId").exists())
             .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.quotaUsed").value(1))
+            .andExpect(jsonPath("$.quotaLimit").value(10))
             .andReturn();
 
         JsonNode body = objectMapper.readTree(accepted.getResponse().getContentAsString());
@@ -245,7 +250,9 @@ class FileConversionAiIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("DONE"))
             .andExpect(jsonPath("$.downloadUrl").exists())
-            .andExpect(jsonPath("$.outputFilename").value("report.xlsx"));
+            .andExpect(jsonPath("$.outputFilename").value("report.xlsx"))
+            .andExpect(jsonPath("$.quotaUsed").value(1))
+            .andExpect(jsonPath("$.quotaLimit").value(10));
 
         MvcResult download = mockMvc.perform(get("/app/projects/" + project.getId()
                 + "/files/" + file.getId() + "/conversions/" + jobId + "/download"))
@@ -291,7 +298,7 @@ class FileConversionAiIntegrationTest {
 
     @Test
     void pdfOverMaxPagesReturns400() throws Exception {
-        UploadedFile file = saveUpload("big.pdf", "application/pdf", multiPagePdf(6));
+        UploadedFile file = saveUpload("big.pdf", "application/pdf", multiPagePdf(maxPdfPages + 1));
 
         mockMvc.perform(post("/app/projects/" + project.getId()
                 + "/files/" + file.getId() + "/convert")

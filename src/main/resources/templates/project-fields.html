@@ -138,13 +138,13 @@
 
                     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <p th:if="${uploadCount > 0}"
-                           class="text-[11px] text-amber-700 leading-relaxed order-2 sm:order-1"
+                           class="inline-flex max-w-md items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 leading-relaxed order-2 sm:order-1"
                            th:text="#{proj.fields.removeBlocked}">This field already has a client response and cannot be deleted.</p>
                         <span th:if="${uploadCount == 0}" class="hidden sm:block"></span>
                         <button type="button" data-bd-remove
-                                class="text-red-600 hover:text-red-700 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed order-1 sm:order-2 sm:ml-auto"
+                                class="text-red-600 hover:text-red-700 disabled:text-red-600 disabled:hover:text-red-600 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed order-1 sm:order-2 sm:ml-auto"
                                 th:disabled="${uploadCount > 0}"
-                                th:attr="data-blocked=${uploadCount > 0},data-blocked-message=#{proj.fields.removeBlocked}"
+                                th:attr="data-blocked=${uploadCount > 0},data-blocked-message=#{proj.fields.removeBlocked},title=${uploadCount > 0 ? #messages.msg('proj.fields.removeBlocked') : null},aria-disabled=${uploadCount > 0 ? 'true' : null}"
                                 th:text="#{proj.fields.remove}">Remove field</button>
                     </div>
                 </div>

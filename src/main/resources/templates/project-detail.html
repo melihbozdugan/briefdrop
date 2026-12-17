@@ -256,7 +256,7 @@
                                     <span th:class="${@fileBadge.badgeClass(uf.originalFilename)}"
                                           th:text="${@fileBadge.label(uf.originalFilename)}">FILE</span>
                                     <span class="truncate font-medium" th:text="${uf.originalFilename}">filename</span>
-                                    <span class="text-slate-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 0, 1) + ' KB'}">0 KB</span>
+                                    <span class="text-slate-400 shrink-0" th:text="${#numbers.formatDecimal(uf.fileSize / 1024.0, 1, 1) + ' KB'}">0.0 KB</span>
                                 </p>
                                 <div class="flex items-center gap-1.5 shrink-0">
                                     <button th:if="${@conversionRouter.supportsConversion(uf.originalFilename)}"
@@ -318,6 +318,8 @@
                                  data-bd-convert-modal
                                  th:attr="data-convert-url=@{/app/projects/{pid}/files/{fid}/convert(pid=${project.id}, fid=${uf.id})},
                                           data-conversions-base=@{/app/projects/{pid}/files/{fid}/conversions(pid=${project.id}, fid=${uf.id})},
+                                          data-quota-used=${aiConversionQuotaUsed},
+                                          data-quota-limit=${aiConversionQuotaLimit},
                                           data-error-default=#{proj.convert.error},
                                           data-success=#{proj.convert.success},
                                           data-processing=#{proj.convert.processing},
@@ -354,6 +356,8 @@
                                             <span class="text-xs font-medium text-gray-800 truncate min-w-0" th:text="${uf.originalFilename}">filename</span>
                                         </div>
                                         <p class="text-[11px] text-slate-500 mb-4"
+                                           data-bd-convert-quota
+                                           th:attr="data-quota-used=${aiConversionQuotaUsed},data-quota-limit=${aiConversionQuotaLimit},data-quota-pattern=${#messages.msg('proj.convert.quota', '{0}', '{1}')}"
                                            th:text="${#messages.msg('proj.convert.quota', aiConversionQuotaUsed, aiConversionQuotaLimit)}">AI monthly quota: 0 / 10</p>
 
                                         <p class="block text-xs font-medium text-slate-600 mb-2" th:text="#{proj.convert.target}">Output format</p>
@@ -812,6 +816,26 @@
                 }
             }
 
+            function updateQuota(data) {
+                if (!data || typeof data.quotaUsed !== 'number' || typeof data.quotaLimit !== 'number') {
+                    return;
+                }
+                var used = String(data.quotaUsed);
+                var limit = String(data.quotaLimit);
+                modals.forEach(function (modal) {
+                    modal.dataset.quotaUsed = used;
+                    modal.dataset.quotaLimit = limit;
+                });
+                document.querySelectorAll('[data-bd-convert-quota]').forEach(function (el) {
+                    el.setAttribute('data-quota-used', used);
+                    el.setAttribute('data-quota-limit', limit);
+                    var pattern = el.getAttribute('data-quota-pattern') || '';
+                    if (pattern) {
+                        el.textContent = pattern.replace('{0}', used).replace('{1}', limit);
+                    }
+                });
+            }
+
             function showError(modal, message) {
                 var errorEl = modal.querySelector('[data-bd-convert-error]');
                 if (!errorEl) {
@@ -838,6 +862,7 @@
                 if (downloadEl) {
                     downloadEl.classList.add('hidden');
                     downloadEl.setAttribute('href', '#');
+                    downloadEl.style.removeProperty('display');
                 }
             }
 
@@ -870,6 +895,12 @@
                 if (statusBox) {
                     statusBox.classList.add('hidden');
                 }
+                var downloadEl = modal.querySelector('[data-bd-convert-download]');
+                if (downloadEl) {
+                    downloadEl.classList.add('hidden');
+                    downloadEl.setAttribute('href', '#');
+                    downloadEl.style.removeProperty('display');
+                }
                 var submit = modal.querySelector('[data-bd-convert-submit]');
                 if (submit) {
                     submit.disabled = true;
@@ -899,11 +930,19 @@
                 }
             }
 
-            function triggerDownload(modal, url, defaultFilename) {
+            function showDownloadLink(modal, url) {
                 var downloadEl = modal.querySelector('[data-bd-convert-download]');
-                if (downloadEl) {
-                    downloadEl.setAttribute('href', url);
+                if (!downloadEl) {
+                    return;
                 }
+                downloadEl.setAttribute('href', url);
+                downloadEl.classList.remove('hidden');
+                downloadEl.style.removeProperty('display');
+                downloadEl.style.display = '';
+            }
+
+            function triggerDownload(modal, url, defaultFilename) {
+                showDownloadLink(modal, url);
                 fetch(url, {
                     credentials: 'same-origin',
                     headers: { 'Accept': 'application/octet-stream' }
@@ -923,9 +962,7 @@
                         window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1500);
                     });
                 }).catch(function () {
-                    if (downloadEl) {
-                        downloadEl.classList.remove('hidden');
-                    }
+                    showDownloadLink(modal, url);
                 });
             }
 
@@ -954,6 +991,7 @@
                         if (!data || !data.status) {
                             throw new Error(defaultError);
                         }
+                        updateQuota(data);
                         if (data.status === 'PENDING' || data.status === 'RUNNING') {
                             showStatus(modal, processingLabel);
                             modal._bdPollTimer = window.setTimeout(poll, 2000);
@@ -987,6 +1025,7 @@
                                 }
                             }
                             var downloadUrl = data.downloadUrl || (statusUrl + '/download');
+                            showDownloadLink(modal, downloadUrl);
                             triggerDownload(modal, downloadUrl, data.outputFilename || 'converted');
                             return;
                         }
@@ -1093,6 +1132,7 @@
                                 if (!data || !data.jobId) {
                                     throw new Error(defaultError);
                                 }
+                                updateQuota(data);
                                 pollConversion(modal, data.jobId, defaultError);
                             });
                         }

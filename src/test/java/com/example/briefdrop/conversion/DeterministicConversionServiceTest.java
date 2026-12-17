@@ -7,7 +7,9 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -131,9 +133,11 @@ class DeterministicConversionServiceTest {
             assertTrue(workbook.getFontAt(sheet.getRow(0).getCell(0).getCellStyle().getFontIndex()).getBold(),
                 "Header row must be bold");
             assertEquals("Alice", sheet.getRow(1).getCell(0).getStringCellValue());
-            assertEquals("10", sheet.getRow(1).getCell(1).getStringCellValue());
+            assertEquals(CellType.NUMERIC, sheet.getRow(1).getCell(1).getCellType());
+            assertEquals(10.0, sheet.getRow(1).getCell(1).getNumericCellValue(), 0.0001);
             assertEquals("Bob", sheet.getRow(2).getCell(0).getStringCellValue());
-            assertEquals("20", sheet.getRow(2).getCell(1).getStringCellValue());
+            assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(1).getCellType());
+            assertEquals(20.0, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.0001);
         }
 
         ConvertedFileResult csvBack = service.convert(xlsx.outputFilename(), xlsx.bytes(), "csv");
@@ -143,6 +147,56 @@ class DeterministicConversionServiceTest {
         assertEquals(List.of("name", "amount"), records.get(0).toList());
         assertEquals(List.of("Alice", "10"), records.get(1).toList());
         assertEquals(List.of("Bob", "20"), records.get(2).toList());
+    }
+
+    @Test
+    void csvToXlsxWritesNumericCellsAndKeepsPhoneDateCodesAsText() throws Exception {
+        String csv = "name,amount,date,phone,code\n"
+            + "Alice,\"12.500,00\",17.12.2026,05551234567,00123\n"
+            + "Bob,\"12,500.50\",2026-12-17,+90 555 123 45 67,QA-2026-001\n"
+            + "Cem,\"20.000,00 TL\",17/12/2026,,INV-2026-04\n"
+            + "Deniz,12500,,\"\",\n";
+
+        ConvertedFileResult xlsx = service.convert("prices.csv", csv.getBytes(StandardCharsets.UTF_8), "xlsx");
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx.bytes()))) {
+            XSSFSheet sheet = workbook.getSheetAt(0);
+
+            assertEquals(CellType.NUMERIC, sheet.getRow(1).getCell(1).getCellType());
+            assertEquals(12500.0, sheet.getRow(1).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals("#,##0.00", sheet.getRow(1).getCell(1).getCellStyle().getDataFormatString());
+
+            assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(1).getCellType());
+            assertEquals(12500.50, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.0001);
+
+            assertEquals(CellType.NUMERIC, sheet.getRow(3).getCell(1).getCellType());
+            assertEquals(20000.0, sheet.getRow(3).getCell(1).getNumericCellValue(), 0.0001);
+            assertTrue(sheet.getRow(3).getCell(1).getCellStyle().getDataFormatString().contains("#,##0.00\" TL\""),
+                "TL format expected");
+
+            assertEquals(CellType.NUMERIC, sheet.getRow(4).getCell(1).getCellType());
+            assertEquals(12500.0, sheet.getRow(4).getCell(1).getNumericCellValue(), 0.0001);
+            assertEquals("#,##0", sheet.getRow(4).getCell(1).getCellStyle().getDataFormatString());
+
+            assertEquals(CellType.STRING, sheet.getRow(1).getCell(2).getCellType());
+            assertEquals("17.12.2026", sheet.getRow(1).getCell(2).getStringCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(2).getCell(2).getCellType());
+            assertEquals("2026-12-17", sheet.getRow(2).getCell(2).getStringCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(3).getCell(2).getCellType());
+            assertEquals("17/12/2026", sheet.getRow(3).getCell(2).getStringCellValue());
+
+            assertEquals(CellType.STRING, sheet.getRow(1).getCell(3).getCellType());
+            assertEquals("05551234567", sheet.getRow(1).getCell(3).getStringCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(2).getCell(3).getCellType());
+            assertEquals("+90 555 123 45 67", sheet.getRow(2).getCell(3).getStringCellValue());
+
+            assertEquals(CellType.STRING, sheet.getRow(1).getCell(4).getCellType());
+            assertEquals("00123", sheet.getRow(1).getCell(4).getStringCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(2).getCell(4).getCellType());
+            assertEquals("QA-2026-001", sheet.getRow(2).getCell(4).getStringCellValue());
+            assertEquals(CellType.STRING, sheet.getRow(3).getCell(4).getCellType());
+            assertEquals("INV-2026-04", sheet.getRow(3).getCell(4).getStringCellValue());
+        }
     }
 
     @Test

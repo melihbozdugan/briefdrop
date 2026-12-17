@@ -194,6 +194,8 @@ public class FileConversionController {
             body.put("id", job.getId());
             body.put("status", job.getStatus());
             body.put("targetFormat", job.getTargetFormat());
+            body.put("quotaUsed", quotaService.getUsedThisMonth(user.getId()));
+            body.put("quotaLimit", quotaService.getMonthlyLimit(user));
             return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);
@@ -234,6 +236,8 @@ public class FileConversionController {
         body.put("verifiedCellCount", job.getVerifiedCellCount());
         body.put("createdAt", job.getCreatedAt() == null ? null : job.getCreatedAt().toString());
         body.put("completedAt", job.getCompletedAt() == null ? null : job.getCompletedAt().toString());
+        body.put("quotaUsed", quotaService.getUsedThisMonth(user.getId()));
+        body.put("quotaLimit", quotaService.getMonthlyLimit(user));
         if ("DONE".equals(job.getStatus())) {
             body.put("downloadUrl",
                 "/app/projects/" + projectId + "/files/" + fileId + "/conversions/" + jobId + "/download");

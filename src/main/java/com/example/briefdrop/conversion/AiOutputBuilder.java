@@ -121,10 +121,8 @@ public class AiOutputBuilder {
             boldFont.setBold(true);
             headerStyle.setFont(boldFont);
 
-            XSSFCellStyle warningStyle = workbook.createCellStyle();
-            XSSFColor yellow = new XSSFColor(WARNING_RGB, null);
-            warningStyle.setFillForegroundColor(yellow);
-            warningStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            Map<String, CellStyle> numericStyles = new LinkedHashMap<>();
+            Map<String, CellStyle> warningStyles = new LinkedHashMap<>();
 
             Row headerRow = sheet.createRow(0);
             int[] maxLengths = new int[columnCount];
@@ -142,13 +140,21 @@ public class AiOutputBuilder {
                 for (int c = 0; c < columnCount; c++) {
                     String value = c < values.size() ? values.get(c) : "";
                     Cell cell = row.createCell(c);
-                    cell.setCellValue(value);
+                    NumericValueParser.ParsedNumber number = NumericValueParser.parse(value);
+                    String numberFormat = null;
+                    if (number != null) {
+                        cell.setCellValue(number.value().doubleValue());
+                        numberFormat = number.format();
+                        cell.setCellStyle(numericStyle(workbook, numericStyles, numberFormat));
+                    } else {
+                        cell.setCellValue(value);
+                    }
                     maxLengths[c] = Math.max(maxLengths[c], value.length());
 
                     String ref = validator.cellRef(r, c);
                     List<String> cellWarnings = warningsByCell.get(ref.toUpperCase(Locale.ROOT));
                     if (cellWarnings != null && !cellWarnings.isEmpty()) {
-                        cell.setCellStyle(warningStyle);
+                        cell.setCellStyle(warningStyle(workbook, warningStyles, numberFormat));
                         ClientAnchor anchor = helper.createClientAnchor();
                         anchor.setCol1(c);
                         anchor.setCol2(Math.min(columnCount + 2, c + 3));
@@ -180,6 +186,28 @@ public class AiOutputBuilder {
         }
     }
 
+    private CellStyle numericStyle(XSSFWorkbook workbook, Map<String, CellStyle> cache, String format) {
+        return cache.computeIfAbsent(format, key -> {
+            CellStyle style = workbook.createCellStyle();
+            style.setDataFormat(workbook.createDataFormat().getFormat(key));
+            return style;
+        });
+    }
+
+    private CellStyle warningStyle(XSSFWorkbook workbook, Map<String, CellStyle> cache, String numberFormat) {
+        String key = numberFormat == null ? "" : numberFormat;
+        return cache.computeIfAbsent(key, ignored -> {
+            XSSFCellStyle style = workbook.createCellStyle();
+            if (numberFormat != null) {
+                style.setDataFormat(workbook.createDataFormat().getFormat(numberFormat));
+            }
+            XSSFColor yellow = new XSSFColor(WARNING_RGB, null);
+            style.setFillForegroundColor(yellow);
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            return style;
+        });
+    }
+
     private void writeNotesSheet(XSSFWorkbook workbook, List<ConversionWarning> warnings) {
         XSSFSheet notes = workbook.createSheet(NOTES_SHEET_NAME);
         CellStyle headerStyle = workbook.createCellStyle();
@@ -198,11 +226,19 @@ public class AiOutputBuilder {
         int rowIndex = 1;
         for (ConversionWarning warning : warnings) {
             Row row = notes.createRow(rowIndex++);
-            row.createCell(0).setCellValue(warning.cell().isBlank() ? "Genel" : warning.cell());
+            row.createCell(0).setCellValue(notesCellReference(warning.cell()));
             row.createCell(1).setCellValue(warning.message());
         }
         notes.setColumnWidth(0, 14 * 256);
         notes.setColumnWidth(1, 90 * 256);
+    }
+
+    private String notesCellReference(String cell) {
+        if (cell == null || cell.isBlank()) {
+            return "Genel";
+        }
+        String trimmed = cell.trim();
+        return trimmed.contains("!") ? trimmed : "Sheet1!" + trimmed;
     }
 
     /** Parses AI table content from JSON (headers/rows, array of rows/objects) or delimited text. */

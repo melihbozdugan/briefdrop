@@ -29,7 +29,11 @@ import java.util.regex.Pattern;
 @Component
 public class ConversionValidator {
 
-    private static final Pattern NUMBER_TOKEN = Pattern.compile("[-+]?\\d(?:[\\d.,]*\\d)?");
+    private static final Pattern NUMBER_TOKEN = Pattern.compile("(?<![A-Za-z0-9])[-+]?\\d(?:[\\d.,]*\\d)?(?![A-Za-z0-9])");
+    private static final Pattern DATE_TOKEN = Pattern.compile(
+        "(?<![\\d])(?:\\d{1,2}[./]\\d{1,2}[./]\\d{4}|\\d{4}-\\d{1,2}-\\d{1,2})(?![\\d])");
+    private static final Pattern REFERENCE_CODE_TOKEN = Pattern.compile(
+        "(?<![A-Za-z0-9-])(?=[A-Za-z0-9-]*[A-Za-z])[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+(?![A-Za-z0-9-])");
     private static final BigDecimal TOLERANCE = new BigDecimal("0.005");
     private static final List<String> TOTAL_LABELS = List.of(
         "toplam", "total", "sum", "genel toplam", "grand total", "ara toplam", "subtotal", "grandtotal");
@@ -99,8 +103,9 @@ public class ConversionValidator {
             }
         }
 
+        String scrubbedText = scrubNonNumericTokens(sourceText);
         Set<String> seenTokens = new LinkedHashSet<>();
-        Matcher matcher = NUMBER_TOKEN.matcher(sourceText);
+        Matcher matcher = NUMBER_TOKEN.matcher(scrubbedText);
         while (matcher.find()) {
             String token = matcher.group();
             if (token.length() <= 1 || !seenTokens.add(token)) {
@@ -116,6 +121,16 @@ public class ConversionValidator {
                     "Source number '" + token + "' was not found in the converted output."));
             }
         }
+    }
+
+    /**
+     * Masks dates and alphanumeric reference codes (for example
+     * {@code QA-2026-001}, {@code INV-2026-04}) so their fragments are never
+     * mistaken for monetary amounts during the digital-PDF cross-check.
+     */
+    private String scrubNonNumericTokens(String sourceText) {
+        String withoutCodes = REFERENCE_CODE_TOKEN.matcher(sourceText).replaceAll(" ");
+        return DATE_TOKEN.matcher(withoutCodes).replaceAll(" ");
     }
 
     private void checkTotalRows(ConversionTable table, List<ConversionWarning> warnings) {
