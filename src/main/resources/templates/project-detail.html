@@ -482,7 +482,7 @@
             </ol>
         </div>
 
-        <div th:if="${project.aiEnabled}" id="conversions" data-bd-conversions-root
+        <div id="conversions" data-bd-conversions-root
              th:attr="data-bd-conversions-url=@{/app/projects/{id}/conversions(id=${project.id})},
                       data-label-pending=#{proj.convert.statusPending},
                       data-label-running=#{proj.convert.statusRunning},
@@ -507,7 +507,7 @@
 
             <div data-bd-conversions-list class="space-y-2">
                 <p data-bd-conversions-empty
-                   class="rounded-lg border border-dashed border-slate-200 px-4 py-5 text-center text-sm text-slate-500"
+                   class="rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500"
                    th:classappend="${projectConversions != null and !projectConversions.isEmpty()} ? 'hidden' : ''"
                    th:text="#{proj.convert.panelEmpty}">No file conversions yet.</p>
 

@@ -3,466 +3,735 @@
 <body>
 
 <!--
-  Reusable icon-based allowed-file-type picker.
+  Reusable allowed-file-type picker (compact row + single shared modal).
+
   Submission contract: hidden input[name=fieldFileTypes] keeps a comma-separated
   list of lowercase extensions without dots (for example pdf,png,jpg,svg).
   An empty value means "all safe file types".
+
+  Each field renders only the compact row (summary chips + "Choose Types"
+  button). The shared modal markup and script live in the "script" fragment,
+  which every page includes exactly once at the bottom of the body.
 -->
 <div th:fragment="picker(value)"
      data-bd-file-type-picker
      class="bd-ftp min-w-0"
-     th:attr="data-msg-blocked=#{ftp.errorBlocked},
-              data-msg-invalid=#{ftp.errorInvalid},
-              data-msg-limit=#{ftp.errorLimit},
-              data-msg-remove=#{ftp.remove},
-              data-msg-none=#{ftp.noneSelected}">
+     th:attr="data-msg-none=#{ftp.noneSelected},
+              data-msg-remove=#{ftp.remove}">
     <input type="hidden" name="fieldFileTypes" maxlength="300"
            th:value="${value}" data-bd-ftp-input />
-
-    <div class="flex flex-wrap items-center gap-1.5 mb-2" role="group" th:attr="aria-label=#{ftp.selectedLabel}">
-        <button type="button" data-bd-ftp-preset="all" aria-pressed="false"
-                class="bd-ftp-preset" th:text="#{ftp.all}">All (no limit)</button>
-        <button type="button" data-bd-ftp-preset="documents" aria-pressed="false"
-                class="bd-ftp-preset" th:text="#{ftp.presetDocuments}">Documents</button>
-        <button type="button" data-bd-ftp-preset="images" aria-pressed="false"
-                class="bd-ftp-preset" th:text="#{ftp.presetImages}">Images</button>
-        <button type="button" data-bd-ftp-preset="sheets" aria-pressed="false"
-                class="bd-ftp-preset" th:text="#{ftp.presetSheets}">Sheets</button>
+    <div class="flex flex-wrap items-center gap-1.5">
+        <div data-bd-ftp-summary
+             class="flex flex-wrap items-center gap-1 min-w-0 text-xs text-slate-500"
+             th:text="${#strings.isEmpty(value) ? #messages.msg('ftp.noneSelected') : value}">All safe file types</div>
+        <button type="button" data-bd-ftp-open
+                class="bd-btn-secondary !py-1.5 !px-2.5 !text-xs shrink-0"
+                th:text="#{ftp.chooseTypes}">Choose Types</button>
     </div>
-
-    <p class="text-[11px] text-slate-500 mb-2 leading-relaxed" th:text="#{ftp.hint}">Leave empty to allow all safe file types, or pick formats below.</p>
-
-    <div class="space-y-2.5">
-        <div>
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1" th:text="#{ftp.categoryDocs}">Docs</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="pdf" aria-pressed="false" title=".pdf">
-                    <span class="bd-file-badge bd-file-badge-red">PDF</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="doc" aria-pressed="false" title=".doc">
-                    <span class="bd-file-badge bd-file-badge-blue">DOC</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="docx" aria-pressed="false" title=".docx">
-                    <span class="bd-file-badge bd-file-badge-blue">DOCX</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="txt" aria-pressed="false" title=".txt">
-                    <span class="bd-file-badge bd-file-badge-slate">TXT</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1" th:text="#{ftp.categorySheets}">Sheets/Data</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="xlsx" aria-pressed="false" title=".xlsx">
-                    <span class="bd-file-badge bd-file-badge-green">XLSX</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="xls" aria-pressed="false" title=".xls">
-                    <span class="bd-file-badge bd-file-badge-green">XLS</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="csv" aria-pressed="false" title=".csv">
-                    <span class="bd-file-badge bd-file-badge-green">CSV</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="json" aria-pressed="false" title=".json">
-                    <span class="bd-file-badge bd-file-badge-slate">JSON</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1" th:text="#{ftp.categoryImages}">Images/Design</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="png" aria-pressed="false" title=".png">
-                    <span class="bd-file-badge bd-file-badge-purple">PNG</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="jpg" aria-pressed="false" title=".jpg">
-                    <span class="bd-file-badge bd-file-badge-purple">JPG</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="jpeg" aria-pressed="false" title=".jpeg">
-                    <span class="bd-file-badge bd-file-badge-purple">JPEG</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="webp" aria-pressed="false" title=".webp">
-                    <span class="bd-file-badge bd-file-badge-purple">WEBP</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="svg" aria-pressed="false" title=".svg">
-                    <span class="bd-file-badge bd-file-badge-indigo">SVG</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="psd" aria-pressed="false" title=".psd">
-                    <span class="bd-file-badge bd-file-badge-slate">PSD</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="ai" aria-pressed="false" title=".ai">
-                    <span class="bd-file-badge bd-file-badge-slate">AI</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1" th:text="#{ftp.categoryMedia}">Audio/Video</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="mp3" aria-pressed="false" title=".mp3">
-                    <span class="bd-file-badge bd-file-badge-orange">MP3</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="wav" aria-pressed="false" title=".wav">
-                    <span class="bd-file-badge bd-file-badge-orange">WAV</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="m4a" aria-pressed="false" title=".m4a">
-                    <span class="bd-file-badge bd-file-badge-orange">M4A</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="mp4" aria-pressed="false" title=".mp4">
-                    <span class="bd-file-badge bd-file-badge-pink">MP4</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="mov" aria-pressed="false" title=".mov">
-                    <span class="bd-file-badge bd-file-badge-pink">MOV</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1" th:text="#{ftp.categoryArchive}">Archive</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="zip" aria-pressed="false" title=".zip">
-                    <span class="bd-file-badge bd-file-badge-amber">ZIP</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-                <button type="button" class="bd-ftp-chip" data-bd-ftp-chip data-ext="rar" aria-pressed="false" title=".rar">
-                    <span class="bd-file-badge bd-file-badge-amber">RAR</span>
-                    <svg class="bd-ftp-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-        <span class="font-medium text-slate-500" th:text="#{ftp.selectedLabel}">Selected formats</span>
-        <span data-bd-ftp-selected-summary class="text-slate-600 break-words"></span>
-    </div>
-    <div class="mt-1.5 flex flex-wrap gap-1.5 empty:hidden" data-bd-ftp-custom-chips></div>
-
-    <div class="mt-2 flex items-center gap-1.5">
-        <input type="text" data-bd-ftp-custom maxlength="20" autocomplete="off"
-               class="bd-input !py-1.5 !text-xs min-w-0"
-               th:placeholder="#{ftp.customPlaceholder}" />
-        <button type="button" data-bd-ftp-add class="bd-btn-secondary !py-1.5 !px-2.5 !text-xs shrink-0"
-                th:text="#{ftp.add}">Add</button>
-    </div>
-    <p data-bd-ftp-error class="hidden mt-1.5 text-[11px] text-red-600 break-words" role="alert"></p>
 </div>
 
-<!-- Include once per page (bottom of body). Uses delegated events so cloned rows work automatically. -->
-<script th:fragment="script">
-    (function () {
-        if (window.bdFileTypePicker) {
-            return;
-        }
-        var KNOWN = ['pdf', 'doc', 'docx', 'txt', 'xlsx', 'xls', 'csv', 'json',
-            'png', 'jpg', 'jpeg', 'webp', 'svg', 'psd', 'ai',
-            'mp3', 'wav', 'm4a', 'mp4', 'mov', 'zip', 'rar'];
-        var PRESETS = {
-            documents: ['pdf', 'doc', 'docx', 'txt'],
-            images: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'psd', 'ai'],
-            sheets: ['xlsx', 'xls', 'csv', 'json']
-        };
-        var DANGEROUS = {};
-        ['exe', 'bat', 'cmd', 'com', 'scr', 'pif', 'msi', 'msp', 'dll', 'jar', 'js', 'mjs', 'cjs',
-            'jse', 'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'psd1', 'sh', 'bash', 'zsh',
-            'php', 'phtml', 'phar', 'asp', 'aspx', 'jsp', 'jspx', 'cgi', 'pl', 'py', 'rb',
-            'html', 'htm', 'xhtml', 'shtml', 'hta', 'reg', 'lnk', 'msc', 'cpl', 'inf', 'scf',
-            'url', 'website', 'gadget', 'application', 'appref-ms', 'docm', 'xlsm', 'pptm',
-            'htaccess'
-        ].forEach(function (ext) { DANGEROUS[ext] = true; });
+<!-- Include once per page (bottom of body). Also renders the single shared modal. -->
+<th:block th:fragment="script">
 
-        function rootOf(el) {
-            return el && el.closest ? el.closest('[data-bd-file-type-picker]') : null;
-        }
+    <div data-bd-ftp-modal
+         class="hidden fixed inset-0 z-[95]"
+         role="dialog" aria-modal="true"
+         th:attr="aria-label=#{ftp.modalTitle},
+                  data-msg-blocked=#{ftp.errorBlocked},
+                  data-msg-invalid=#{ftp.errorInvalid},
+                  data-msg-limit=#{ftp.errorLimit},
+                  data-msg-remove=#{ftp.remove}">
+        <div data-bd-ftp-backdrop class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+        <div class="relative z-10 flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4">
+            <div data-bd-ftp-panel
+                 class="bd-app-card bd-ftp-modal-panel w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-b-none sm:rounded-2xl p-4 sm:p-5">
 
-        function inputOf(root) {
-            return root.querySelector('[data-bd-ftp-input]');
-        }
+                <div class="flex items-start justify-between gap-3 mb-2">
+                    <div class="min-w-0">
+                        <h2 class="text-base sm:text-lg font-semibold tracking-tight text-gray-900"
+                            th:text="#{ftp.modalTitle}">Choose file types</h2>
+                        <p class="text-xs text-slate-500 mt-0.5 leading-relaxed" th:text="#{ftp.modalHint}">Leave empty to allow all safe file types, or pick formats below.</p>
+                    </div>
+                    <button type="button" data-bd-ftp-close
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 shrink-0"
+                            th:attr="aria-label=#{ftp.close}">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18"/>
+                        </svg>
+                    </button>
+                </div>
 
-        function normalizeExisting(raw) {
-            if (!raw) {
-                return '';
-            }
-            var value = String(raw).trim().toLowerCase().replace(/^\.+/, '');
-            return value;
-        }
+                <div class="flex flex-wrap items-center gap-1.5 mb-3" role="group" th:attr="aria-label=#{ftp.selectedLabel}">
+                    <button type="button" data-bd-ftp-preset="all" aria-pressed="false"
+                            class="bd-ftp-preset" th:text="#{ftp.all}">All (no limit)</button>
+                    <button type="button" data-bd-ftp-preset="documents" aria-pressed="false"
+                            class="bd-ftp-preset" th:text="#{ftp.presetDocuments}">Documents</button>
+                    <button type="button" data-bd-ftp-preset="sheets" aria-pressed="false"
+                            class="bd-ftp-preset" th:text="#{ftp.presetSheets}">Sheets</button>
+                    <button type="button" data-bd-ftp-preset="images" aria-pressed="false"
+                            class="bd-ftp-preset" th:text="#{ftp.presetImages}">Images</button>
+                </div>
 
-        function parseValue(value) {
-            var result = [];
-            String(value || '').split(',').forEach(function (raw) {
-                var ext = normalizeExisting(raw);
-                if (ext && result.indexOf(ext) < 0) {
-                    result.push(ext);
-                }
-            });
-            return result;
-        }
+                <div class="space-y-3">
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" th:text="#{ftp.categoryDocs}">Documents</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="pdf" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#DC2626" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 16h5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.pdf</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="doc" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#2563EB" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5"/><path d="M8 12h8M8 15h8M8 18h5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.doc</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="docx" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#1D4ED8" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5"/><path d="M8 12h8M8 15h8M8 18h5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.docx</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="txt" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#475569" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5"/><path d="M8 13h8M8 16h8"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.txt</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
 
-        function setError(root, message) {
-            var errorEl = root.querySelector('[data-bd-ftp-error]');
-            if (!errorEl) {
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" th:text="#{ftp.categorySheets}">Sheets &amp; Data</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="xlsx" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#059669" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.xlsx</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="xls" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#047857" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.xls</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="csv" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#0891B2" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.csv</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="json" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#64748B" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4c-2 0-2 2-2 4s0 3-2 4c2 1 2 2 2 4s0 4 2 4M15 4c2 0 2 2 2 4s0 3 2 4c-2 1-2 2-2 4s0 4-2 4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.json</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" th:text="#{ftp.categoryImages}">Images &amp; Design</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="png" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#7C3AED" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.png</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="jpg" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#A855F7" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.jpg</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="jpeg" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#9333EA" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.jpeg</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="webp" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#6D28D9" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.webp</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="svg" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#4F46E5" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.svg</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="psd" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#0EA5E9" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.psd</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="ai" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#EA580C" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8L19 17z"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.ai</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" th:text="#{ftp.categoryMedia}">Audio &amp; Video</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="mp3" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#EA580C" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.mp3</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="wav" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#D97706" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v2M8 8v8M12 5v14M16 8v8M20 11v2"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.wav</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="m4a" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#C2410C" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.m4a</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="mp4" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#DB2777" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.mp4</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="mov" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#BE185D" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.mov</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5" th:text="#{ftp.categoryArchive}">Archive</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="zip" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#D97706" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3zM10 11h4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.zip</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                            <button type="button" class="bd-ftp-type" data-bd-ftp-chip data-ext="rar" aria-pressed="false">
+                                <span class="bd-ftp-type-icon" style="color:#B45309" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M3 4h18v3H3zM10 11h4"/></svg>
+                                </span>
+                                <span class="bd-ftp-type-ext">.rar</span>
+                                <svg class="bd-ftp-type-check" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1.5" th:text="#{ftp.customLabel}">Custom extension</label>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" data-bd-ftp-custom maxlength="20" autocomplete="off"
+                               class="bd-input !py-1.5 !text-xs min-w-0 flex-1"
+                               th:placeholder="#{ftp.customPlaceholder}" />
+                        <button type="button" data-bd-ftp-add class="bd-btn-secondary !py-1.5 !px-2.5 !text-xs shrink-0"
+                                th:text="#{ftp.add}">Add</button>
+                    </div>
+                    <p data-bd-ftp-error class="hidden mt-1.5 text-[11px] text-red-600 break-words" role="alert"></p>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5 empty:hidden" data-bd-ftp-custom-chips></div>
+                </div>
+
+                <div class="mt-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+                    <button type="button" data-bd-ftp-cancel
+                            class="bd-btn-secondary w-full sm:w-auto"
+                            th:text="#{ftp.cancel}">Cancel</button>
+                    <button type="button" data-bd-ftp-apply
+                            class="bd-btn-primary w-full sm:w-auto"
+                            th:text="#{ftp.apply}">Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            if (window.bdFileTypePicker) {
                 return;
             }
-            if (message) {
-                errorEl.textContent = message;
-                errorEl.classList.remove('hidden');
-            } else {
-                errorEl.textContent = '';
-                errorEl.classList.add('hidden');
-            }
-        }
+            var KNOWN = ['pdf', 'doc', 'docx', 'txt', 'xlsx', 'xls', 'csv', 'json',
+                'png', 'jpg', 'jpeg', 'webp', 'svg', 'psd', 'ai',
+                'mp3', 'wav', 'm4a', 'mp4', 'mov', 'zip', 'rar'];
+            var PRESETS = {
+                documents: ['pdf', 'doc', 'docx', 'txt'],
+                images: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'psd', 'ai'],
+                sheets: ['xlsx', 'xls', 'csv', 'json']
+            };
+            var ICON_COLORS = {
+                pdf: '#DC2626', doc: '#2563EB', docx: '#1D4ED8', txt: '#475569',
+                xlsx: '#059669', xls: '#047857', csv: '#0891B2', json: '#64748B',
+                png: '#7C3AED', jpg: '#A855F7', jpeg: '#9333EA', webp: '#6D28D9',
+                svg: '#4F46E5', psd: '#0EA5E9', ai: '#EA580C',
+                mp3: '#EA580C', wav: '#D97706', m4a: '#C2410C',
+                mp4: '#DB2777', mov: '#BE185D',
+                zip: '#D97706', rar: '#B45309'
+            };
+            var DANGEROUS = {};
+            ['exe', 'bat', 'cmd', 'com', 'scr', 'pif', 'msi', 'msp', 'dll', 'jar', 'js', 'mjs', 'cjs',
+                'jse', 'vbs', 'vbe', 'wsf', 'wsh', 'ps1', 'psm1', 'psd1', 'sh', 'bash', 'zsh',
+                'php', 'phtml', 'phar', 'asp', 'aspx', 'jsp', 'jspx', 'cgi', 'pl', 'py', 'rb',
+                'html', 'htm', 'xhtml', 'shtml', 'hta', 'reg', 'lnk', 'msc', 'cpl', 'inf', 'scf',
+                'url', 'website', 'gadget', 'application', 'appref-ms', 'docm', 'xlsm', 'pptm',
+                'htaccess'
+            ].forEach(function (ext) { DANGEROUS[ext] = true; });
 
-        function render(root) {
-            var selected = root._bdFtp || [];
-            var selectedSet = {};
-            selected.forEach(function (ext) { selectedSet[ext] = true; });
+            var modalRef = null;
 
-            root.querySelectorAll('[data-bd-ftp-chip]').forEach(function (chip) {
-                var ext = chip.getAttribute('data-ext');
-                var active = !!selectedSet[ext];
-                chip.classList.toggle('is-selected', active);
-                chip.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-
-            root.querySelectorAll('[data-bd-ftp-preset]').forEach(function (button) {
-                var preset = button.getAttribute('data-bd-ftp-preset');
-                var active = false;
-                if (preset === 'all') {
-                    active = selected.length === 0;
-                } else {
-                    var wanted = PRESETS[preset] || [];
-                    active = wanted.length > 0 && selected.length === wanted.length
-                        && wanted.every(function (ext) { return !!selectedSet[ext]; });
+            function modalEl() {
+                if (!modalRef || !document.body.contains(modalRef)) {
+                    modalRef = document.querySelector('[data-bd-ftp-modal]');
                 }
-                button.classList.toggle('is-selected', active);
-                button.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
-
-            var summary = root.querySelector('[data-bd-ftp-selected-summary]');
-            if (summary) {
-                summary.textContent = selected.length === 0
-                    ? (root.getAttribute('data-msg-none') || '')
-                    : selected.map(function (ext) { return '.' + ext; }).join(', ');
+                return modalRef;
             }
 
-            var customWrap = root.querySelector('[data-bd-ftp-custom-chips]');
-            if (customWrap) {
-                customWrap.textContent = '';
-                selected.forEach(function (ext) {
-                    if (KNOWN.indexOf(ext) >= 0) {
-                        return;
+            function rootOf(el) {
+                return el && el.closest ? el.closest('[data-bd-file-type-picker]') : null;
+            }
+
+            function inputOf(root) {
+                return root.querySelector('[data-bd-ftp-input]');
+            }
+
+            function normalizeExisting(raw) {
+                if (!raw) {
+                    return '';
+                }
+                return String(raw).trim().toLowerCase().replace(/^\.+/, '');
+            }
+
+            function parseValue(value) {
+                var result = [];
+                String(value || '').split(',').forEach(function (raw) {
+                    var ext = normalizeExisting(raw);
+                    if (ext && result.indexOf(ext) < 0) {
+                        result.push(ext);
                     }
+                });
+                return result;
+            }
+
+            function makeRowIcon(ext) {
+                var icon = document.createElement('span');
+                icon.className = 'bd-ftp-row-icon';
+                icon.style.color = ICON_COLORS[ext] || '#64748B';
+                icon.setAttribute('aria-hidden', 'true');
+                icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v5h5"/></svg>';
+                return icon;
+            }
+
+            function renderRow(root) {
+                var selected = root._bdFtp || [];
+                var summary = root.querySelector('[data-bd-ftp-summary]');
+                if (!summary) {
+                    return;
+                }
+                summary.textContent = '';
+                if (selected.length === 0) {
+                    var none = document.createElement('span');
+                    none.className = 'text-xs text-slate-500';
+                    none.textContent = root.getAttribute('data-msg-none') || '';
+                    summary.appendChild(none);
+                    return;
+                }
+                selected.forEach(function (ext) {
                     var chip = document.createElement('span');
-                    chip.className = 'bd-ftp-custom-chip';
-                    var badge = document.createElement('span');
-                    badge.className = 'bd-file-badge bd-file-badge-slate';
-                    badge.textContent = ext.toUpperCase();
+                    chip.className = 'bd-ftp-selected-chip';
+                    chip.appendChild(makeRowIcon(ext));
                     var label = document.createElement('span');
+                    label.className = 'bd-ftp-selected-ext';
                     label.textContent = '.' + ext;
+                    chip.appendChild(label);
                     var remove = document.createElement('button');
                     remove.type = 'button';
                     remove.setAttribute('data-bd-ftp-remove', '');
                     remove.setAttribute('data-ext', ext);
                     remove.setAttribute('aria-label', (root.getAttribute('data-msg-remove') || 'Remove') + ' .' + ext);
                     remove.textContent = '\u00d7';
-                    chip.appendChild(badge);
-                    chip.appendChild(label);
                     chip.appendChild(remove);
-                    customWrap.appendChild(chip);
+                    summary.appendChild(chip);
                 });
             }
-        }
 
-        function commit(root, selected) {
-            root._bdFtp = selected;
-            root._bdFtpInitialized = true;
-            var input = inputOf(root);
-            if (input) {
-                input.value = selected.join(',');
-            }
-            render(root);
-        }
-
-        function initRoot(root) {
-            if (!root || root._bdFtpInitialized) {
-                return;
-            }
-            var input = inputOf(root);
-            root._bdFtp = parseValue(input ? input.value : '');
-            root._bdFtpInitialized = true;
-            render(root);
-        }
-
-        function init(scope) {
-            var area = scope && scope.querySelectorAll ? scope : document;
-            if (area.matches && area.matches('[data-bd-file-type-picker]')) {
-                initRoot(area);
-            }
-            area.querySelectorAll('[data-bd-file-type-picker]').forEach(initRoot);
-        }
-
-        function reset(scope) {
-            var area = scope && scope.querySelectorAll ? scope : document;
-            var roots = [];
-            if (area.matches && area.matches('[data-bd-file-type-picker]')) {
-                roots.push(area);
-            }
-            area.querySelectorAll('[data-bd-file-type-picker]').forEach(function (root) { roots.push(root); });
-            roots.forEach(function (root) {
+            function commit(root, selected) {
+                root._bdFtp = selected;
+                root._bdFtpInitialized = true;
                 var input = inputOf(root);
                 if (input) {
-                    input.value = '';
+                    input.value = selected.join(',');
                 }
-                var custom = root.querySelector('[data-bd-ftp-custom]');
+                renderRow(root);
+            }
+
+            function ensureRoot(root) {
+                if (!root) {
+                    return null;
+                }
+                if (!root._bdFtpInitialized) {
+                    var input = inputOf(root);
+                    root._bdFtp = parseValue(input ? input.value : '');
+                    root._bdFtpInitialized = true;
+                    renderRow(root);
+                }
+                return root;
+            }
+
+            function initRoot(root) {
+                return ensureRoot(root);
+            }
+
+            function init(scope) {
+                var area = scope && scope.querySelectorAll ? scope : document;
+                if (area.matches && area.matches('[data-bd-file-type-picker]')) {
+                    initRoot(area);
+                }
+                if (area.querySelectorAll) {
+                    area.querySelectorAll('[data-bd-file-type-picker]').forEach(initRoot);
+                }
+            }
+
+            function reset(scope) {
+                var area = scope && scope.querySelectorAll ? scope : document;
+                var roots = [];
+                if (area.matches && area.matches('[data-bd-file-type-picker]')) {
+                    roots.push(area);
+                }
+                if (area.querySelectorAll) {
+                    area.querySelectorAll('[data-bd-file-type-picker]').forEach(function (root) { roots.push(root); });
+                }
+                roots.forEach(function (root) {
+                    var input = inputOf(root);
+                    if (input) {
+                        input.value = '';
+                    }
+                    commit(root, []);
+                });
+            }
+
+            function setModalError(modal, message) {
+                var errorEl = modal.querySelector('[data-bd-ftp-error]');
+                if (!errorEl) {
+                    return;
+                }
+                if (message) {
+                    errorEl.textContent = message;
+                    errorEl.classList.remove('hidden');
+                } else {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('hidden');
+                }
+            }
+
+            function renderModal(modal) {
+                var selected = modal._bdDraft || [];
+                var selectedSet = {};
+                selected.forEach(function (ext) { selectedSet[ext] = true; });
+
+                modal.querySelectorAll('[data-bd-ftp-chip]').forEach(function (chip) {
+                    var ext = chip.getAttribute('data-ext');
+                    var active = !!selectedSet[ext];
+                    chip.classList.toggle('is-selected', active);
+                    chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+
+                modal.querySelectorAll('[data-bd-ftp-preset]').forEach(function (button) {
+                    var preset = button.getAttribute('data-bd-ftp-preset');
+                    var active = false;
+                    if (preset === 'all') {
+                        active = selected.length === 0;
+                    } else {
+                        var wanted = PRESETS[preset] || [];
+                        active = wanted.length > 0 && selected.length === wanted.length
+                            && wanted.every(function (ext) { return !!selectedSet[ext]; });
+                    }
+                    button.classList.toggle('is-selected', active);
+                    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+
+                var customWrap = modal.querySelector('[data-bd-ftp-custom-chips]');
+                if (customWrap) {
+                    customWrap.textContent = '';
+                    selected.forEach(function (ext) {
+                        if (KNOWN.indexOf(ext) >= 0) {
+                            return;
+                        }
+                        var chip = document.createElement('span');
+                        chip.className = 'bd-ftp-custom-chip';
+                        var badge = document.createElement('span');
+                        badge.className = 'bd-file-badge bd-file-badge-slate';
+                        badge.textContent = ext.toUpperCase();
+                        var label = document.createElement('span');
+                        label.textContent = '.' + ext;
+                        var remove = document.createElement('button');
+                        remove.type = 'button';
+                        remove.setAttribute('data-bd-ftp-remove', '');
+                        remove.setAttribute('data-ext', ext);
+                        remove.setAttribute('aria-label', (modal.getAttribute('data-msg-remove') || 'Remove') + ' .' + ext);
+                        remove.textContent = '\u00d7';
+                        chip.appendChild(badge);
+                        chip.appendChild(label);
+                        chip.appendChild(remove);
+                        customWrap.appendChild(chip);
+                    });
+                }
+            }
+
+            function openFor(root) {
+                var modal = modalEl();
+                if (!modal || !root) {
+                    return;
+                }
+                ensureRoot(root);
+                modal._bdRoot = root;
+                modal._bdDraft = (root._bdFtp || []).slice();
+                setModalError(modal, '');
+                var custom = modal.querySelector('[data-bd-ftp-custom]');
                 if (custom) {
                     custom.value = '';
                 }
-                setError(root, '');
-                commit(root, []);
-            });
-        }
+                renderModal(modal);
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+            }
 
-        function addCustom(root) {
-            var input = root.querySelector('[data-bd-ftp-custom]');
-            if (!input) {
-                return;
-            }
-            var raw = input.value.trim();
-            if (!raw) {
-                return;
-            }
-            var ext = normalizeExisting(raw);
-            if (!/^[a-z0-9]{1,10}$/.test(ext)) {
-                setError(root, root.getAttribute('data-msg-invalid') || 'Enter a valid extension.');
-                return;
-            }
-            if (DANGEROUS[ext]) {
-                var blocked = root.getAttribute('data-msg-blocked') || '{0} is not allowed.';
-                setError(root, blocked.replace('{0}', '.' + ext));
-                return;
-            }
-            var selected = (root._bdFtp || []).slice();
-            if (selected.indexOf(ext) < 0) {
-                var candidate = selected.concat([ext]);
-                if (candidate.join(',').length > 300) {
-                    setError(root, root.getAttribute('data-msg-limit') || 'Too many file types selected.');
+            function closeModal() {
+                var modal = modalEl();
+                if (!modal) {
                     return;
                 }
-                selected = candidate;
+                modal.classList.add('hidden');
+                modal._bdRoot = null;
+                modal._bdDraft = [];
+                setModalError(modal, '');
+                document.body.style.overflow = '';
             }
-            input.value = '';
-            setError(root, '');
-            commit(root, selected);
-        }
 
-        document.addEventListener('click', function (event) {
-            var target = event.target && event.target.closest ? event.target : null;
-            if (!target) {
-                return;
+            function applyModal() {
+                var modal = modalEl();
+                if (!modal) {
+                    return;
+                }
+                var root = modal._bdRoot;
+                var draft = (modal._bdDraft || []).slice();
+                if (root) {
+                    commit(root, draft);
+                }
+                closeModal();
             }
-            var presetButton = target.closest('[data-bd-ftp-preset]');
-            if (presetButton) {
-                var root = rootOf(presetButton);
-                if (!root) { return; }
-                event.preventDefault();
-                var preset = presetButton.getAttribute('data-bd-ftp-preset');
-                var selected = preset === 'all' ? [] : (PRESETS[preset] || []).slice();
-                setError(root, '');
-                commit(root, selected);
-                return;
-            }
-            var chip = target.closest('[data-bd-ftp-chip]');
-            if (chip) {
-                var chipRoot = rootOf(chip);
-                if (!chipRoot) { return; }
-                event.preventDefault();
-                var ext = chip.getAttribute('data-ext');
-                var current = (chipRoot._bdFtp || []).slice();
-                var index = current.indexOf(ext);
-                if (index >= 0) {
-                    current.splice(index, 1);
-                } else {
-                    var candidate = current.concat([ext]);
+
+            function addCustom(modal) {
+                var input = modal.querySelector('[data-bd-ftp-custom]');
+                if (!input) {
+                    return;
+                }
+                var raw = input.value.trim();
+                if (!raw) {
+                    return;
+                }
+                var ext = normalizeExisting(raw);
+                if (!/^[a-z0-9]{1,10}$/.test(ext)) {
+                    setModalError(modal, modal.getAttribute('data-msg-invalid') || 'Enter a valid extension.');
+                    return;
+                }
+                if (DANGEROUS[ext]) {
+                    var blocked = modal.getAttribute('data-msg-blocked') || '{0} is not allowed.';
+                    setModalError(modal, blocked.replace('{0}', '.' + ext));
+                    return;
+                }
+                var draft = (modal._bdDraft || []).slice();
+                if (draft.indexOf(ext) < 0) {
+                    var candidate = draft.concat([ext]);
                     if (candidate.join(',').length > 300) {
-                        setError(chipRoot, chipRoot.getAttribute('data-msg-limit') || 'Too many file types selected.');
+                        setModalError(modal, modal.getAttribute('data-msg-limit') || 'Too many file types selected.');
                         return;
                     }
-                    current = candidate;
+                    draft = candidate;
                 }
-                setError(chipRoot, '');
-                commit(chipRoot, current);
-                return;
+                input.value = '';
+                setModalError(modal, '');
+                modal._bdDraft = draft;
+                renderModal(modal);
             }
-            var addButton = target.closest('[data-bd-ftp-add]');
-            if (addButton) {
-                var addRoot = rootOf(addButton);
-                if (addRoot) {
+
+            function toggleDraft(modal, ext) {
+                var draft = (modal._bdDraft || []).slice();
+                var index = draft.indexOf(ext);
+                if (index >= 0) {
+                    draft.splice(index, 1);
+                } else {
+                    var candidate = draft.concat([ext]);
+                    if (candidate.join(',').length > 300) {
+                        setModalError(modal, modal.getAttribute('data-msg-limit') || 'Too many file types selected.');
+                        return;
+                    }
+                    draft = candidate;
+                }
+                setModalError(modal, '');
+                modal._bdDraft = draft;
+                renderModal(modal);
+            }
+
+            document.addEventListener('click', function (event) {
+                var target = event.target && event.target.closest ? event.target : null;
+                if (!target) {
+                    return;
+                }
+
+                var openButton = target.closest('[data-bd-ftp-open]');
+                if (openButton) {
+                    var openRoot = rootOf(openButton);
+                    if (openRoot) {
+                        event.preventDefault();
+                        openFor(openRoot);
+                    }
+                    return;
+                }
+
+                var removeButton = target.closest('[data-bd-ftp-remove]');
+                if (removeButton) {
                     event.preventDefault();
-                    addCustom(addRoot);
+                    var removeExt = removeButton.getAttribute('data-ext');
+                    var modalForRemove = modalEl();
+                    if (modalForRemove && removeButton.closest('[data-bd-ftp-modal]')) {
+                        if (!modalForRemove._bdDraft) {
+                            return;
+                        }
+                        modalForRemove._bdDraft = (modalForRemove._bdDraft || []).filter(function (item) {
+                            return item !== removeExt;
+                        });
+                        setModalError(modalForRemove, '');
+                        renderModal(modalForRemove);
+                    } else {
+                        var removeRoot = rootOf(removeButton);
+                        if (removeRoot) {
+                            ensureRoot(removeRoot);
+                            commit(removeRoot, (removeRoot._bdFtp || []).filter(function (item) {
+                                return item !== removeExt;
+                            }));
+                        }
+                    }
+                    return;
                 }
-                return;
-            }
-            var removeButton = target.closest('[data-bd-ftp-remove]');
-            if (removeButton) {
-                var removeRoot = rootOf(removeButton);
-                if (!removeRoot) { return; }
+
+                var modal = modalEl();
+                if (!modal || modal.classList.contains('hidden')) {
+                    return;
+                }
+
+                if (target.closest('[data-bd-ftp-backdrop]')) {
+                    event.preventDefault();
+                    closeModal();
+                    return;
+                }
+                if (target.closest('[data-bd-ftp-close]') || target.closest('[data-bd-ftp-cancel]')) {
+                    event.preventDefault();
+                    closeModal();
+                    return;
+                }
+                if (target.closest('[data-bd-ftp-apply]')) {
+                    event.preventDefault();
+                    applyModal();
+                    return;
+                }
+                if (!target.closest('[data-bd-ftp-modal]')) {
+                    return;
+                }
+
+                var presetButton = target.closest('[data-bd-ftp-preset]');
+                if (presetButton) {
+                    event.preventDefault();
+                    var preset = presetButton.getAttribute('data-bd-ftp-preset');
+                    modal._bdDraft = preset === 'all' ? [] : (PRESETS[preset] || []).slice();
+                    setModalError(modal, '');
+                    renderModal(modal);
+                    return;
+                }
+
+                var chip = target.closest('[data-bd-ftp-chip]');
+                if (chip) {
+                    event.preventDefault();
+                    toggleDraft(modal, chip.getAttribute('data-ext'));
+                    return;
+                }
+
+                var addButton = target.closest('[data-bd-ftp-add]');
+                if (addButton) {
+                    event.preventDefault();
+                    addCustom(modal);
+                    return;
+                }
+            });
+
+            document.addEventListener('keydown', function (event) {
+                var modal = modalEl();
+                if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                    event.preventDefault();
+                    closeModal();
+                    return;
+                }
+                if (event.key !== 'Enter') {
+                    return;
+                }
+                var custom = event.target && event.target.closest ? event.target.closest('[data-bd-ftp-custom]') : null;
+                if (!custom || !modal || !modal.contains(custom)) {
+                    return;
+                }
                 event.preventDefault();
-                var removeExt = removeButton.getAttribute('data-ext');
-                var remaining = (removeRoot._bdFtp || []).filter(function (item) { return item !== removeExt; });
-                setError(removeRoot, '');
-                commit(removeRoot, remaining);
-            }
-        });
+                addCustom(modal);
+            });
 
-        document.addEventListener('keydown', function (event) {
-            if (event.key !== 'Enter') {
-                return;
-            }
-            var custom = event.target && event.target.closest ? event.target.closest('[data-bd-ftp-custom]') : null;
-            if (!custom) {
-                return;
-            }
-            var root = rootOf(custom);
-            if (!root) {
-                return;
-            }
-            event.preventDefault();
-            addCustom(root);
-        });
+            window.bdFileTypePicker = {
+                init: init,
+                reset: reset,
+                sync: function (scope) { init(scope || document); }
+            };
 
-        window.bdFileTypePicker = {
-            init: init,
-            reset: reset,
-            sync: function (scope) { init(scope || document); }
-        };
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', function () { init(document); });
-        } else {
-            init(document);
-        }
-    })();
-</script>
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function () { init(document); });
+            } else {
+                init(document);
+            }
+        })();
+    </script>
+</th:block>
 
 </body>
 </html>

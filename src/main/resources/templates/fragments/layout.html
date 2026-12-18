@@ -298,6 +298,97 @@
         }
         .bd-ftp-custom-chip button:hover { background-color: #E2E8F0; color: #0F172A; }
 
+        /* File-type picker shared modal + compact row chips */
+        .bd-ftp-modal-panel {
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+        }
+        .bd-ftp-type {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            width: 100%;
+            min-width: 0;
+            padding: 0.45rem 0.5rem;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.625rem;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+        }
+        .bd-ftp-type:hover { border-color: #99F6E4; background-color: #F0FDFA; }
+        .bd-ftp-type:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        .bd-ftp-type.is-selected {
+            border-color: #0F766E;
+            background-color: #F0FDFA;
+            box-shadow: inset 0 0 0 1px #0F766E;
+        }
+        .bd-ftp-type-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 1.35rem;
+            height: 1.35rem;
+            flex-shrink: 0;
+        }
+        .bd-ftp-type-icon svg { width: 100%; height: 100%; }
+        .bd-ftp-type-ext {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 11px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .bd-ftp-type.is-selected .bd-ftp-type-ext { color: #0F766E; }
+        .bd-ftp-type-check {
+            width: 0.85rem;
+            height: 0.85rem;
+            margin-left: auto;
+            flex-shrink: 0;
+            color: #0F766E;
+            opacity: 0;
+            transition: opacity 120ms ease;
+        }
+        .bd-ftp-type.is-selected .bd-ftp-type-check { opacity: 1; }
+        .bd-ftp-selected-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.2rem;
+            max-width: 100%;
+            padding: 0.1rem 0.3rem;
+            border: 1px solid #E2E8F0;
+            border-radius: 9999px;
+            background-color: #F8FAFC;
+            color: #475569;
+            font-size: 10px;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+        .bd-ftp-row-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 0.85rem;
+            height: 0.85rem;
+            flex-shrink: 0;
+        }
+        .bd-ftp-row-icon svg { width: 100%; height: 100%; }
+        .bd-ftp-selected-chip button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 0.95rem;
+            height: 0.95rem;
+            border-radius: 9999px;
+            color: #64748B;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .bd-ftp-selected-chip button:hover { background-color: #E2E8F0; color: #0F172A; }
+
         /* Toast notifications (right-bottom on desktop, bottom-center on mobile) */
         .bd-toast-wrap {
             position: fixed;
@@ -783,6 +874,30 @@
         }
         html.dark .bd-ftp-custom-chip button { color: #94A3B8; }
         html.dark .bd-ftp-custom-chip button:hover { background-color: #334155; color: #F1F5F9; }
+        html.dark .bd-ftp-type {
+            background-color: #0F172A;
+            border-color: #334155;
+        }
+        html.dark .bd-ftp-type:hover {
+            background-color: #1E293B;
+            border-color: #14B8A6;
+        }
+        html.dark .bd-ftp-type.is-selected {
+            background-color: rgba(16, 185, 129, 0.15);
+            border-color: #10B981;
+            box-shadow: inset 0 0 0 1px #10B981;
+        }
+        html.dark .bd-ftp-type-ext { color: #CBD5E1; }
+        html.dark .bd-ftp-type.is-selected .bd-ftp-type-ext { color: #6EE7B7; }
+        html.dark .bd-ftp-type-check { color: #34D399; }
+        html.dark .bd-ftp-selected-chip {
+            background-color: #1E293B;
+            border-color: #334155;
+            color: #CBD5E1;
+        }
+        html.dark .bd-ftp-selected-chip button { color: #94A3B8; }
+        html.dark .bd-ftp-selected-chip button:hover { background-color: #334155; color: #F1F5F9; }
+        html.dark .bd-ftp-modal-panel { box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5); }
 
         /* Soft tinted boxes: never leave a bright near-white block in dark mode */
         html.dark .bg-emerald-50,

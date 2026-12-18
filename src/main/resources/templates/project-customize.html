@@ -34,7 +34,7 @@
             <input type="hidden" name="clientEmail" th:value="${clientEmail}">
             <input type="hidden" name="clientNote" th:value="${clientNote}">
             <input type="hidden" name="autoChaseEmail" th:value="${autoChaseEmail != null ? autoChaseEmail : false}">
-            <input type="hidden" name="aiEnabled" th:value="${aiEnabled}">
+            <input type="hidden" name="aiEnabled" th:value="${aiEnabled != null ? aiEnabled : true}">
 
             <div>
                 <div class="flex items-center justify-between mb-3">

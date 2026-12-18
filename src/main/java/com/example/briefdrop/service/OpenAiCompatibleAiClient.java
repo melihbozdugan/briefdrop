@@ -12,9 +12,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -167,10 +170,25 @@ public class OpenAiCompatibleAiClient implements AiClient {
         String response = restClient.post()
                 .uri(baseUrl + "/chat/completions")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+                .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(payload)
-                .retrieve()
-                .body(String.class);
+                .exchange((request, res) -> {
+                    int status = res.getStatusCode().value();
+                    byte[] bytes = res.getBody().readAllBytes();
+                    if (status >= 200 && status < 300) {
+                        return new String(bytes, StandardCharsets.UTF_8);
+                    }
+                    if (status >= 400 && status < 500) {
+                        throw HttpClientErrorException.create(
+                                res.getStatusCode(), res.getStatusText(), res.getHeaders(), bytes, StandardCharsets.UTF_8);
+                    }
+                    if (status >= 500) {
+                        throw HttpServerErrorException.create(
+                                res.getStatusCode(), res.getStatusText(), res.getHeaders(), bytes, StandardCharsets.UTF_8);
+                    }
+                    return new String(bytes, StandardCharsets.UTF_8);
+                });
 
         return extractContent(response);
     }

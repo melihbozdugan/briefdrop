@@ -36,6 +36,7 @@
 
             <form th:action="@{/app/projects/create}" method="post" data-bd-modal-form class="space-y-4">
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" name="aiEnabled" value="true" />
 
                 <div>
                     <label for="bd-new-project-name" class="block text-xs font-medium text-slate-600 mb-1"

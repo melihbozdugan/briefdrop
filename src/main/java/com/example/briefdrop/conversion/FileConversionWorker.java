@@ -20,11 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Polls pending AI file conversion jobs and executes them on a bounded pool.
@@ -115,7 +117,8 @@ public class FileConversionWorker {
                 job.setStatus("FAILED");
                 job.setCompletedAt(now);
                 if (job.getErrorMessage() == null || job.getErrorMessage().isBlank()) {
-                    job.setErrorMessage("The conversion timed out before it could finish.");
+                    job.setErrorMessage(failureMessage(job,
+                        "notification.conversionFailed.reason.staleTimeout", null));
                 }
                 failed = true;
             }
@@ -143,7 +146,8 @@ public class FileConversionWorker {
             } else {
                 job.setStatus("FAILED");
                 if (job.getErrorMessage() == null || job.getErrorMessage().isBlank()) {
-                    job.setErrorMessage("The conversion job was interrupted while the application restarted.");
+                    job.setErrorMessage(failureMessage(job,
+                        "notification.conversionFailed.reason.interrupted", null));
                 }
             }
             jobRepository.save(job);
@@ -162,7 +166,7 @@ public class FileConversionWorker {
         try {
             UploadedFile file = job.getUploadedFile();
             if (file == null || file.getFilePath() == null || file.getFilePath().isBlank()) {
-                failJob(job, "The source file is missing.");
+                failJob(job, "notification.conversionFailed.reason.sourceMissing", null);
                 return;
             }
             byte[] inputBytes = storageService.loadBytes(file.getFilePath());
@@ -179,7 +183,8 @@ public class FileConversionWorker {
                 try {
                     int pageCount = PdfSupport.pageCount(inputBytes);
                     if (pageCount > maxPdfPages) {
-                        failJob(job, "The PDF has " + pageCount + " pages; the limit is " + maxPdfPages + " pages.");
+                        failJob(job, "notification.conversionFailed.reason.tooManyPages",
+                            new Object[]{pageCount, maxPdfPages});
                         return;
                     }
                     String extracted = PdfSupport.extractText(inputBytes);
@@ -188,7 +193,9 @@ public class FileConversionWorker {
                         digitalPdf = true;
                     }
                 } catch (IOException e) {
-                    failJob(job, "The PDF file could not be read.");
+                    log.warn("PDF could not be read for conversion job {}: {}",
+                        job.getId(), e.getClass().getSimpleName());
+                    failJob(job, "notification.conversionFailed.reason.pdfUnreadable", null);
                     return;
                 }
             }
@@ -227,11 +234,13 @@ public class FileConversionWorker {
                 notifyTerminal(job);
             }
         } catch (Exception e) {
+            // Technical exception details stay in server logs only; the user-facing
+            // errorMessage/notification must always be a clean localized message.
             log.error("File conversion job {} failed", job.getId(), e);
             if (!jobRepository.existsById(job.getId())) {
                 return;
             }
-            String message = truncate(e.getMessage(), 1000);
+            String message = truncate(failureMessage(job, classifyFailureKey(e), null), 1000);
             job.setErrorMessage(message);
 
             if (isRateLimitError(e) && job.getAttempts() < 5) {
@@ -253,13 +262,89 @@ public class FileConversionWorker {
         }
     }
 
-    private void failJob(FileConversionJob job, String message) {
+    private void failJob(FileConversionJob job, String messageKey, Object[] args) {
         job.setStatus("FAILED");
-        job.setErrorMessage(message);
+        job.setErrorMessage(truncate(failureMessage(job, messageKey, args), 1000));
         job.setCompletedAt(LocalDateTime.now());
+        log.warn("File conversion job {} failed with reason {}", job.getId(), messageKey);
         if (saveIfPresent(job)) {
             notifyTerminal(job);
         }
+    }
+
+    /** Maps an exception to a clean, localized user-facing error message key. */
+    private String classifyFailureKey(Throwable error) {
+        if (isRateLimitError(error)) {
+            return "notification.conversionFailed.reason.rateLimit";
+        }
+        if (isTimeoutError(error)) {
+            return "notification.conversionFailed.reason.timeout";
+        }
+        if (isFileReadError(error)) {
+            return "notification.conversionFailed.reason.fileRead";
+        }
+        return "notification.conversionFailed.reason.generic";
+    }
+
+    private boolean isTimeoutError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof SocketTimeoutException || current instanceof TimeoutException) {
+                return true;
+            }
+            String className = current.getClass().getName();
+            if (className.contains("Timeout") || className.contains("TimedOut")) {
+                return true;
+            }
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase(Locale.ROOT);
+                if (normalized.contains("timed out") || normalized.contains("timeout")
+                        || normalized.contains("zaman aşımı")) {
+                    return true;
+                }
+            }
+            Throwable cause = current.getCause();
+            current = (cause == current) ? null : cause;
+        }
+        return false;
+    }
+
+    private boolean isFileReadError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof IOException || current instanceof ConversionTooLargeException) {
+                return true;
+            }
+            Throwable cause = current.getCause();
+            current = (cause == current) ? null : cause;
+        }
+        return false;
+    }
+
+    private String failureMessage(FileConversionJob job, String key, Object[] args) {
+        Locale locale = notificationLocale(job);
+        String fallback = switch (key) {
+            case "notification.conversionFailed.reason.rateLimit" ->
+                "The AI service is currently busy. Please try again in a few minutes.";
+            case "notification.conversionFailed.reason.timeout" ->
+                "Conversion timed out. Please try again with a smaller file.";
+            case "notification.conversionFailed.reason.fileRead" ->
+                "The file could not be read or exceeds supported limits.";
+            case "notification.conversionFailed.reason.staleTimeout" ->
+                "The conversion timed out before it could finish.";
+            case "notification.conversionFailed.reason.interrupted" ->
+                "The conversion job was interrupted while the application restarted.";
+            case "notification.conversionFailed.reason.sourceMissing" ->
+                "The source file is missing.";
+            case "notification.conversionFailed.reason.tooManyPages" ->
+                "The PDF has {0} pages; the limit is {1} pages.";
+            case "notification.conversionFailed.reason.pdfUnreadable" ->
+                "The PDF file could not be read.";
+            default ->
+                "A temporary service error occurred during conversion. Your quota was not charged; please try again.";
+        };
+        return messageSource.getMessage(key, args, fallback, locale);
     }
 
     private boolean saveIfPresent(FileConversionJob job) {

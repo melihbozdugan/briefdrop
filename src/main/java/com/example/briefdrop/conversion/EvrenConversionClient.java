@@ -10,9 +10,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -241,13 +244,7 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("model", ocrModel);
         payload.put("image", dataUrl);
 
-        String response = ocrRestClient.post()
-            .uri(baseUrl + ocrPath)
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(payload)
-            .retrieve()
-            .body(String.class);
+        String response = postJson(ocrRestClient, baseUrl + ocrPath, payload);
         return extractOcrText(response);
     }
 
@@ -269,13 +266,7 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("messages", List.of(user));
         payload.put("temperature", 0);
 
-        String response = ocrRestClient.post()
-            .uri(baseUrl + "/chat/completions")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
-            .contentType(MediaType.APPLICATION_JSON)
-            .body(payload)
-            .retrieve()
-            .body(String.class);
+        String response = postJson(ocrRestClient, baseUrl + "/chat/completions", payload);
         return extractContent(response);
     }
 
@@ -285,14 +276,41 @@ public class EvrenConversionClient implements AiConversionClient {
         payload.put("messages", messages);
         payload.put("temperature", 0);
 
-        String response = chatRestClient.post()
-            .uri(baseUrl + "/chat/completions")
+        String response = postJson(chatRestClient, baseUrl + "/chat/completions", payload);
+        return extractContent(response);
+    }
+
+    /**
+     * POSTs JSON and reads the response body as raw bytes so gateways that
+     * answer with {@code application/octet-stream} (or a missing/incorrect
+     * charset) still work. Non-2xx statuses are translated into the usual
+     * Spring HTTP exceptions so callers keep their 409/429 retry behaviour.
+     */
+    private String postJson(RestClient client, String uri, Map<String, Object> payload) {
+        return client.post()
+            .uri(uri)
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+            .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
             .contentType(MediaType.APPLICATION_JSON)
             .body(payload)
-            .retrieve()
-            .body(String.class);
-        return extractContent(response);
+            .exchange((request, response) -> {
+                int status = response.getStatusCode().value();
+                byte[] bytes = response.getBody().readAllBytes();
+                if (status >= 200 && status < 300) {
+                    return new String(bytes, StandardCharsets.UTF_8);
+                }
+                HttpHeaders headers = response.getHeaders();
+                String statusText = response.getStatusText();
+                if (status >= 400 && status < 500) {
+                    throw HttpClientErrorException.create(
+                        response.getStatusCode(), statusText, headers, bytes, StandardCharsets.UTF_8);
+                }
+                if (status >= 500) {
+                    throw HttpServerErrorException.create(
+                        response.getStatusCode(), statusText, headers, bytes, StandardCharsets.UTF_8);
+                }
+                return new String(bytes, StandardCharsets.UTF_8);
+            });
     }
 
     private String extractContent(String response) {

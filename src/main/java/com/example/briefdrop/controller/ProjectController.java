@@ -153,10 +153,11 @@ public class ProjectController {
                                 @RequestParam(required = false) String clientEmail,
                                 @RequestParam(required = false) String clientNote,
                                 @RequestParam(defaultValue = "false") boolean autoChaseEmail,
-                                @RequestParam(defaultValue = "false") boolean aiEnabled,
+                                @RequestParam(name = "aiEnabled", required = false) String[] aiEnabledParam,
                                 Model model,
                                 RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        boolean aiEnabled = resolveBooleanFlag(aiEnabledParam, true);
 
         if (!limitService.canCreateProject(user)) {
             redirect.addFlashAttribute("error",
@@ -203,7 +204,7 @@ public class ProjectController {
                          @RequestParam(required = false) String clientEmail,
                          @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
-                         @RequestParam(defaultValue = "false") boolean aiEnabled,
+                         @RequestParam(name = "aiEnabled", required = false) String[] aiEnabledParam,
                          @RequestParam(required = false) String[] fieldLabel,
                          @RequestParam(required = false) String[] fieldType,
                          @RequestParam(required = false) String[] fieldDesc,
@@ -216,6 +217,7 @@ public class ProjectController {
                          Model model,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
+        boolean aiEnabled = resolveBooleanFlag(aiEnabledParam, true);
         String[] fieldFileTypes = request.getParameterValues("fieldFileTypes");
         // Lock the owner row so two concurrent create requests cannot both pass
         // the plan-limit check and over-book the quota.
@@ -310,6 +312,37 @@ public class ProjectController {
         redirect.addFlashAttribute("success",
                 messageSource.getMessage("proj.created", null, LocaleContextHolder.getLocale()));
         return "redirect:/app/projects/" + project.getId() + "/fields?setup=true";
+    }
+
+    /**
+     * Resolves checkbox-style flags that may arrive as a hidden fallback plus the
+     * checked checkbox (duplicate parameters or a single comma-joined value).
+     * The last meaningful value wins; missing/blank input uses the default.
+     */
+    private boolean resolveBooleanFlag(String[] values, boolean defaultValue) {
+        if (values == null || values.length == 0) {
+            return defaultValue;
+        }
+        for (int i = values.length - 1; i >= 0; i--) {
+            String value = values[i];
+            if (value == null) {
+                continue;
+            }
+            String[] parts = value.split(",");
+            for (int j = parts.length - 1; j >= 0; j--) {
+                String token = parts[j].trim();
+                if (token.isEmpty()) {
+                    continue;
+                }
+                if ("true".equalsIgnoreCase(token) || "on".equalsIgnoreCase(token) || "1".equals(token)) {
+                    return true;
+                }
+                if ("false".equalsIgnoreCase(token) || "off".equalsIgnoreCase(token) || "0".equals(token)) {
+                    return false;
+                }
+            }
+        }
+        return defaultValue;
     }
 
     /** Parses an ISO date coming from the modal; blank means "no due date". */
@@ -901,11 +934,12 @@ public class ProjectController {
                          @RequestParam(required = false) String clientEmail,
                          @RequestParam(required = false) String clientNote,
                          @RequestParam(defaultValue = "false") boolean autoChaseEmail,
-                         @RequestParam(defaultValue = "false") boolean aiEnabled,
+                         @RequestParam(name = "aiEnabled", required = false) String[] aiEnabledParam,
                          RedirectAttributes redirect) {
         User user = userRepository.findByEmail(principal.getUsername()).orElseThrow();
         Project project = projectRepository.findByIdAndUserId(id, user.getId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        boolean aiEnabled = resolveBooleanFlag(aiEnabledParam, project.isAiEnabled());
 
         String validationError = validateProjectInput(name, clientName, clientEmail, null);
         if (validationError != null) {
